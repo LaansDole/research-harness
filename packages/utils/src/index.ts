@@ -3,6 +3,7 @@ export * from "./async";
 export type * from "./bun/types";
 export type { WhichOptions } from "./which";
 export * from "./binary";
+export * from "./branding";
 export * from "./bounded-json";
 export * from "./bytes";
 export * from "./cgroup";
