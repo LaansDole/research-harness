@@ -65,12 +65,14 @@ import {
 const restoreTheme = currentTheme();
 afterAll(() => setCurrentTheme(restoreTheme));
 
-/** AdviseTool wired to a delivery log; `say` executes one advise call and returns its stringified content. */
+/** AdviseTool wired to a delivery log; `say` executes one advise call and returns its stringified content.
+ *  Deferral is the legacy opt-in mode (production defaults to aside); pin it so the aside default cannot reinterpret these tests. */
 function adviseHarness(budgetPerUpdate?: number) {
 	const delivered: Array<{ note: string; severity?: string }> = [];
 	const tool = new AdviseTool(
 		(note, severity) => delivered.push({ note, severity }),
 		new AdvisorEmissionGuard(budgetPerUpdate === undefined ? undefined : { budgetPerUpdate }),
+		() => "defer",
 	);
 	let calls = 0;
 	const say = async (note: string, severity: AdvisorNote["severity"] = "concern", signal?: AbortSignal) =>
@@ -577,6 +579,27 @@ describe("advisor", () => {
 			expect(notes()).toEqual(concerns);
 		});
 
+		it("does not pile up duplicate deferred notes during a long mid-turn", async () => {
+			const { tool, notes, say } = adviseHarness();
+			const note = "Same point raised repeatedly.";
+			tool.beginUpdate(true);
+			await say(note, "concern");
+			await say(note, "concern");
+			await say(note, "concern");
+			tool.beginUpdate(false);
+			// Identical note queued once, flushed once.
+			expect(notes()).toEqual([note]);
+		});
+
+		it("retains the highest severity when duplicate deferred advice escalates", async () => {
+			const { tool, delivered, say } = adviseHarness();
+			tool.beginUpdate(true);
+			await say("Same point raised repeatedly.", "nit");
+			await say("Same   point raised repeatedly.", "concern");
+			tool.beginUpdate(false);
+			expect(delivered).toEqual([{ note: "Same point raised repeatedly.", severity: "concern" }]);
+		});
+
 		it("drops in-progress notes past the budget without promising delivery (#3520)", async () => {
 			const { tool, notes, say } = adviseHarness(1);
 			tool.beginUpdate(true);
@@ -717,6 +740,55 @@ describe("advisor", () => {
 			const tool = new AdviseTool(vi.fn());
 			expect(tool.parameters({ note: "x", severity: "concern" }) instanceof type.errors).toBe(false);
 			expect(tool.parameters({ note: 123, severity: "invalid" }) instanceof type.errors).toBe(true);
+		});
+	});
+
+	describe("AdviseTool WIP aside delivery", () => {
+		it("delivers a mid-run concern immediately as a WIP aside instead of holding it to the final answer", async () => {
+			// Regression (session 2026-10-22T02-40-40): a concern raised 2s after a
+			// failure reached the primary long past its final answer. In aside mode
+			// it must route the instant it is raised, not on a later completed-update
+			// flush.
+			const onAdvice = vi.fn();
+			const tool = new AdviseTool(onAdvice, undefined, () => "aside");
+			const note = "The #sendEmail path is disabled after its third failure.";
+
+			tool.beginUpdate(true, 11);
+			const ack = await tool.execute("tc-1", { note, severity: "concern" });
+
+			expect(onAdvice).toHaveBeenCalledTimes(1);
+			expect(onAdvice).toHaveBeenCalledWith(note, "concern", 11, { wip: true });
+			expect(JSON.stringify(ack.content)).toContain("aside");
+
+			// The completed-update transition must not re-deliver it: nothing queued.
+			tool.beginUpdate(false);
+			expect(onAdvice).toHaveBeenCalledTimes(1);
+		});
+
+		it("dedupes a mid-run aside note repeated across two in-progress updates", async () => {
+			const onAdvice = vi.fn();
+			const tool = new AdviseTool(onAdvice, undefined, () => "aside");
+			const note = "Scope the navigation to the viz container.";
+
+			tool.beginUpdate(true, 1);
+			await tool.execute("a-0", { note, severity: "concern" });
+			tool.beginUpdate(true, 2);
+			await tool.execute("a-1", { note, severity: "concern" });
+
+			expect(onAdvice).toHaveBeenCalledTimes(1);
+		});
+
+		it("still delivers a mid-run blocker live without the WIP flag in aside mode", async () => {
+			const onAdvice = vi.fn();
+			const tool = new AdviseTool(onAdvice, undefined, () => "aside");
+
+			tool.beginUpdate(true, 3);
+			await tool.execute("b-0", { note: "A destructive command is running.", severity: "blocker" });
+
+			// Blockers take the unchanged live path: no wip flag, so the session may
+			// still interrupt now.
+			expect(onAdvice).toHaveBeenCalledTimes(1);
+			expect(onAdvice).toHaveBeenCalledWith("A destructive command is running.", "blocker", 3);
 		});
 	});
 
