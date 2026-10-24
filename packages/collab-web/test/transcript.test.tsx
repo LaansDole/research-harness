@@ -41,6 +41,24 @@ it("uses active args for a single running card, replacing the working shimmer", 
 	expect(render({ working: true })).toContain("thinking…");
 });
 
+it("renders one running card for a tool call only the streaming pending row carries", () => {
+	const call = { type: "toolCall", id: "call", name: "probe_tool", arguments: { target: "stale-target" } } as const;
+	const active: ActiveTool = {
+		toolCallId: call.id,
+		toolName: call.name,
+		args: { target: "effective-target" },
+		startedAt: 1,
+	};
+	const html = render({
+		entries: [message("reply", assistant([call]))],
+		committedEntries: [],
+		pendingEntryId: "reply",
+		activeTools: new Map([[call.id, active]]),
+		working: true,
+	});
+	expect(countElements(html, ".tv-card")).toBe(1);
+});
+
 it("renders both host strings and guest text blocks as user Markdown", () => {
 	const html = render({
 		entries: [
@@ -79,8 +97,8 @@ describe("Transcript activity folding", () => {
 		const folded = render({ entries: [entry], foldActivity: true });
 		expect(countElements(folded, ".tv-card")).toBe(0);
 		expect(countElements(folded, ".tr-think-head")).toBe(2);
-		expect(folded).toContain("thinking · 2 steps");
-		expect(folded).toContain("thinking · 1 step");
+		// Each fold reports how many steps it hides.
+		expect([...folded.matchAll(/(\d+) steps?\b/g)].map(match => Number(match[1]))).toEqual([2, 1]);
 		expect(countElements(folded, ".tr-md strong")).toBe(1);
 
 		const unfolded = render({ entries: [entry] });
