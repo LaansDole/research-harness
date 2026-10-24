@@ -133,6 +133,33 @@ it("follows the tail when live, but preserves manual scroll until the next recon
 	expect(element.scrollTop).toBe(1_200);
 });
 
+it("collapses each thinking/tool run into one disclosure and keeps prose visible", () => {
+	const toolCall = (id: string) => ({ type: "toolCall" as const, id, name: "probe_tool", arguments: {} });
+	const entries = [
+		message(
+			"reply",
+			assistant([
+				{ type: "thinking", thinking: "plan" },
+				toolCall("a"),
+				{ type: "thinking", thinking: "more" },
+				toolCall("b"),
+				{ type: "text", text: "Found **three** papers." },
+				toolCall("c"),
+			]),
+		),
+	];
+
+	const folded = render({ entries, foldActivity: true });
+	expect(countElements(folded, ".tv-card")).toBe(0);
+	expect(countElements(folded, ".tr-think-head")).toBe(2);
+	expect(folded).toContain("thinking · 2 steps");
+	expect(folded).toContain("thinking · 1 step");
+	expect(countElements(folded, ".tr-md strong")).toBe(1);
+
+	const unfolded = render({ entries });
+	expect(countElements(unfolded, ".tv-card")).toBe(3);
+});
+
 it("mounts only the newest 100 entries and offers the rest", () => {
 	const html = render({ entries: Array.from({ length: 102 }, (_, i) => userEntry(`message-${i}-end`)) });
 	expect(countElements(html, ".tr-row--user")).toBe(100);
