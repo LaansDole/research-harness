@@ -115,6 +115,31 @@ it("recomputes visible compaction titles from recorded metadata without displayi
 	expect(countElements(html, ".tr-divider")).toBe(4);
 });
 
+it("collapses each thinking/tool run into one disclosure when folding and keeps prose visible", () => {
+	const call = (id: string) => ({ type: "toolCall" as const, id, name: "probe_tool", arguments: {} });
+	const entries = [
+		message(
+			"folded",
+			assistant([
+				{ type: "thinking", thinking: "plan" },
+				call("a"),
+				{ type: "thinking", thinking: "more" },
+				call("b"),
+				{ type: "text", text: "Found **three** papers." },
+				call("c"),
+			]),
+		),
+	];
+	const folded = render({ entries, foldActivity: true });
+	expect(countElements(folded, ".tv-card")).toBe(0);
+	expect(countElements(folded, ".tr-think-head")).toBe(2);
+	expect(folded).toContain("thinking · 2 steps");
+	expect(folded).toContain("thinking · 1 step");
+	expect(countElements(folded, ".tr-md strong")).toBe(1);
+
+	expect(countElements(render({ entries }), ".tv-card")).toBe(3);
+});
+
 it("follows the tail when live, but preserves manual scroll until the next reconnect", () => {
 	const element = { scrollTop: 0, scrollHeight: 1_000, clientHeight: 200 };
 	const lock = { current: false };
