@@ -7,9 +7,77 @@ import { followTranscriptTail, Transcript, updateTranscriptTailLock } from "../s
 import type { ActiveTool } from "../src/lib/client";
 import { assistant, message, TIMESTAMP, userEntry } from "./helpers/Ucollabweb1";
 
+<<<<<<< HEAD
 function render(props: Partial<React.ComponentProps<typeof Transcript>> = {}): string {
 	return renderToStaticMarkup(
 		<Transcript entries={[]} stream={null} streamDone activeTools={new Map()} working={false} {...props} />,
+=======
+const TOOL_CALL_ID = "call-running-tool";
+const TOOL_NAME = "probe_tool";
+
+const RAW_ASSISTANT_TARGET = "stale-raw-assistant-target";
+const ACTIVE_TOOL_TARGET = "effective-active-tool-target";
+
+function assistantUsage(): AssistantMessage["usage"] {
+	return { input: 1, output: 2, cacheRead: 0, cacheWrite: 0, totalTokens: 3, cost: { total: 0 } };
+}
+
+function committedAssistantToolCall(): SessionEntry {
+	return {
+		type: "message",
+		id: "assistant-entry-1",
+		parentId: null,
+		timestamp: "2026-07-09T00:00:00Z",
+		message: {
+			role: "assistant",
+			content: [
+				{ type: "text", text: "I will run the tool." },
+				{
+					type: "toolCall",
+					id: TOOL_CALL_ID,
+					name: TOOL_NAME,
+					arguments: { target: RAW_ASSISTANT_TARGET },
+					intent: "Inspect fixture input",
+				},
+			],
+			model: "test/model",
+			usage: assistantUsage(),
+			stopReason: "stop",
+			timestamp: 1,
+		},
+	};
+}
+
+function activeTool(): ActiveTool {
+	return {
+		toolCallId: TOOL_CALL_ID,
+		toolName: TOOL_NAME,
+		args: { target: ACTIVE_TOOL_TARGET },
+		intent: "Inspect fixture input",
+		startedAt: 1,
+	};
+}
+
+function renderTranscript(props: {
+	entries?: readonly SessionEntry[];
+	committedEntries?: readonly SessionEntry[];
+	pendingEntryId?: string;
+	activeTools?: ReadonlyMap<string, ActiveTool>;
+	working: boolean;
+	foldActivity?: boolean;
+}): string {
+	return renderToStaticMarkup(
+		<Transcript
+			entries={props.entries ?? []}
+			committedEntries={props.committedEntries}
+			pendingEntryId={props.pendingEntryId}
+			stream={null}
+			streamDone={true}
+			activeTools={props.activeTools ?? new Map()}
+			working={props.working}
+			foldActivity={props.foldActivity}
+		/>,
+>>>>>>> 5c1ec9a695 (perf(collab-web): scan committed entries for tool ids, not the streaming row)
 	);
 }
 
@@ -25,6 +93,7 @@ function countElements(html: string, selector: string): number {
 	return count;
 }
 
+<<<<<<< HEAD
 it("uses active args for a single running card, replacing the working shimmer", () => {
 	const call = { type: "toolCall", id: "call", name: "probe_tool", arguments: { target: "stale-target" } } as const;
 	const active: ActiveTool = {
@@ -41,6 +110,52 @@ it("uses active args for a single running card, replacing the working shimmer", 
 	expect(html).not.toContain("stale-target");
 	expect(html).not.toContain("thinking…");
 	expect(render({ working: true })).toContain("thinking…");
+=======
+function countOccurrences(text: string, needle: string): number {
+	let count = 0;
+	let start = 0;
+	while (true) {
+		const index = text.indexOf(needle, start);
+		if (index === -1) return count;
+		count++;
+		start = index + needle.length;
+	}
+}
+
+describe("Transcript live tool rendering", () => {
+	it("renders one running card for a committed tool call using active args without the working shimmer", () => {
+		const html = renderTranscript({
+			entries: [committedAssistantToolCall()],
+			activeTools: new Map([[TOOL_CALL_ID, activeTool()]]),
+			working: true,
+		});
+
+		expect(countElements(html, ".tv-card")).toBe(1);
+		expect(countElements(html, '[aria-label="running"]')).toBe(1);
+		expect(countOccurrences(html, TOOL_NAME)).toBe(1);
+		expect(html).not.toContain("thinking…");
+		expect(html).toContain(ACTIVE_TOOL_TARGET);
+		expect(html).not.toContain(RAW_ASSISTANT_TARGET);
+	});
+
+	it("renders one running card for a tool call only the streaming pending row carries", () => {
+		const html = renderTranscript({
+			entries: [committedAssistantToolCall()],
+			committedEntries: [],
+			pendingEntryId: "assistant-entry-1",
+			activeTools: new Map([[TOOL_CALL_ID, activeTool()]]),
+			working: true,
+		});
+
+		expect(countElements(html, ".tv-card")).toBe(1);
+	});
+
+	it("keeps the working shimmer when no tool is active", () => {
+		const html = renderTranscript({ working: true, activeTools: new Map() });
+
+		expect(html).toContain("thinking…");
+	});
+>>>>>>> 5c1ec9a695 (perf(collab-web): scan committed entries for tool ids, not the streaming row)
 });
 
 it("renders both host strings and guest text blocks as user Markdown", () => {
@@ -101,8 +216,22 @@ it("recomputes visible compaction titles from recorded metadata without displayi
 				id: "s",
 				data: { marker: { method: "shake", trigger: "shake", tokensBefore: 90, tokensAfter: 40 } },
 			},
+<<<<<<< HEAD
 			{ ...delta, id: "old-delta", data: { edits: [] } },
 		],
+=======
+		};
+
+		const folded = renderTranscript({ entries: [entry], working: false, foldActivity: true });
+		expect(countElements(folded, ".tv-card")).toBe(0);
+		expect(countElements(folded, ".tr-think-head")).toBe(2);
+		// Each fold reports how many steps it hides.
+		expect([...folded.matchAll(/(\d+) steps?\b/g)].map(match => Number(match[1]))).toEqual([2, 1]);
+		expect(countElements(folded, ".tr-md strong")).toBe(1);
+
+		const unfolded = renderTranscript({ entries: [entry], working: false });
+		expect(countElements(unfolded, ".tv-card")).toBe(3);
+>>>>>>> 5c1ec9a695 (perf(collab-web): scan committed entries for tool ids, not the streaming row)
 	});
 	expect(html).toContain("🔦 Spotlighted · 600 → 50 tokens · Limited savings");
 	expect(html).toContain("📦 Compacted · 600 tokens");
