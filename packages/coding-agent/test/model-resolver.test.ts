@@ -352,6 +352,32 @@ describe("parseModelPattern", () => {
 	});
 });
 
+describe("provider-qualified role selectors", () => {
+	test("a provider-qualified role does not silently fall back to bedrock when the exact pair is missing", () => {
+		const bedrockSonnet = mk("amazon-bedrock", "claude-3-7-sonnet");
+		const anthropicSonnet = mk("anthropic", "claude-sonnet-4-5");
+		const models = [bedrockSonnet, anthropicSonnet];
+
+		expect(resolveModelRoleValue("anthropic/claude-3-7-sonnet", models).model).toBeUndefined();
+
+		const cli = resolveCliModel({
+			cliModel: "anthropic/claude-3-7-sonnet",
+			modelRegistry: registryOf(models),
+		});
+		expect(cli.model).toBeUndefined();
+		expect(cli.error).toBe('Model "anthropic/claude-3-7-sonnet" not found. Run "omp models" to see available models.');
+	});
+
+	test("a provider-qualified role prefers the explicit provider when the exact pair exists", () => {
+		const bedrockSonnet = mk("amazon-bedrock", "claude-3-7-sonnet");
+		const anthropicSonnet = mk("anthropic", "claude-3-7-sonnet");
+
+		const resolved = resolveModelRoleValue("anthropic/claude-3-7-sonnet", [bedrockSonnet, anthropicSonnet]).model;
+		expect(resolved?.provider).toBe("anthropic");
+		expect(resolved?.id).toBe("claude-3-7-sonnet");
+	});
+});
+
 describe("role priorities and chains", () => {
 	const rc = (provider: string, id: string) => mk(provider, id, { api: "openai-completions" });
 	const exa = rc("web", "exa");

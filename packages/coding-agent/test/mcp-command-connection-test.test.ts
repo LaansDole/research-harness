@@ -162,6 +162,26 @@ describe("interactive /mcp test", () => {
 		expect(escapeHandlers).toHaveLength(0);
 	});
 
+	it("aborts during the awaited lookup without ever advertising esc", async () => {
+		const { promise: lookup, resolve } = Promise.withResolvers<MCPConfigFile>();
+		vi.spyOn(mcpConfigWriter, "readMCPConfigFile").mockReturnValue(lookup);
+		const { controller, ctx, escapeHandlers, pressEsc } = createController();
+		const { presentCommandOutput, showStatus } = ctx;
+
+		const pending = controller.handle("/mcp test github");
+		expect(escapeHandlers).toHaveLength(1);
+
+		// Esc lands while the config lookup is still awaiting: the dispatcher
+		// consumes ownership, and the resumed handler must not render a hint.
+		pressEsc();
+		resolve({ mcpServers: { github: GITHUB } });
+		await pending;
+
+		expect(presentCommandOutput).not.toHaveBeenCalled();
+		expect(showStatus).toHaveBeenCalledWith(CANCELLED);
+		expect(escapeHandlers).toHaveLength(0);
+	});
+
 	it("releases Esc immediately when lookup fails before the hint is shown", async () => {
 		vi.spyOn(mcpConfigWriter, "readMCPConfigFile").mockRejectedValue(new Error("EACCES: config unreadable"));
 		const connectToServer = vi.spyOn(mcpClient, "connectToServer");

@@ -46,7 +46,7 @@ it.each(endpoints)("gates eager tool-input streaming for %s", async (_, endpoint
 	if (reroute) {
 		expect(model.compat.supportsEagerToolInputStreaming).toBe(true);
 		model.baseUrl = custom;
-	}
+	} else expect(model.compat.supportsEagerToolInputStreaming).toBe(eager);
 	const { promise, resolve } = Promise.withResolvers<unknown>();
 	streamAnthropic(model, context, { apiKey, signal: AbortSignal.abort(), onPayload: resolve });
 	const payload = (await promise) as { tools?: Record<string, unknown>[] };

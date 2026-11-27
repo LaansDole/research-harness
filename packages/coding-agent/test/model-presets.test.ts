@@ -1031,4 +1031,39 @@ describe("model presets", () => {
 		} as never);
 		expect(manager.getModelPreset()).toEqual({ preset: "q", roles: { smol: SONNET, plan: null } });
 	});
+	describe("setModel against a per-model defaultLevel", () => {
+		function withDefaultLevel(model: Model, defaultLevel: Effort): Model {
+			return {
+				...model,
+				thinking: {
+					mode: "anthropic-adaptive",
+					efforts: [Effort.Low, Effort.Medium, Effort.High, Effort.XHigh],
+					defaultLevel,
+				},
+			};
+		}
+
+		it("carries the current level over the target's defaultLevel, clamped to its ladder", async () => {
+			const session = createSession(
+				Settings.isolated({ defaultThinkingLevel: Effort.Medium }),
+				"anthropic/claude-opus-4-7",
+				Effort.Low,
+			);
+			session.setThinkingLevel(Effort.Max);
+
+			await session.setModel(withDefaultLevel(bundled(OPUS), Effort.Medium));
+
+			// The target has no max: the nearest level is xhigh, not its medium default.
+			expect(session.thinkingLevel).toBe(Effort.XHigh);
+		});
+
+		it("adopts the target's defaultLevel when the session has no level to carry", async () => {
+			const session = createSession(Settings.isolated({ defaultThinkingLevel: Effort.Medium }), SONNET, Effort.Low);
+			session.setThinkingLevel(undefined);
+
+			await session.setModel(withDefaultLevel(bundled(OPUS), Effort.XHigh));
+
+			expect(session.thinkingLevel).toBe(Effort.XHigh);
+		});
+	});
 });

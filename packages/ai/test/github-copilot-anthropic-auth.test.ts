@@ -17,6 +17,21 @@ function anthropicModel(spec: Partial<ModelSpec<"anthropic-messages">> = {}): Mo
 	return copilotModel({ id: "claude-sonnet-4", api: "anthropic-messages", reasoning: true, ...spec });
 }
 
+function makeOpenCodeZenClaudeModel(): Model<"anthropic-messages"> {
+	return buildModel({
+		id: "claude-haiku-4-5",
+		name: "Claude Haiku 4.5",
+		api: "anthropic-messages",
+		provider: "opencode-zen",
+		baseUrl: "https://opencode.ai/zen/v1",
+		reasoning: true,
+		input: ["text"],
+		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+		contextWindow: 200_000,
+		maxTokens: 8_192,
+	});
+}
+
 const testContext: Context = {
 	messages: [{ role: "user", content: "hello", timestamp: Date.now() }],
 };
@@ -62,6 +77,19 @@ describe("Anthropic Copilot auth config", () => {
 		// Bun does not default Content-Type for string bodies with a plain headers object.
 		expect(options.defaultHeaders["Content-Type"]).toBe("application/json");
 		expect(options.defaultHeaders["anthropic-version"]).toBe("2023-06-01");
+	});
+
+	it("authenticates OpenCode Zen Claude models with X-Api-Key, not bearer-only", () => {
+		const options = buildAnthropicClientOptions({
+			model: makeOpenCodeZenClaudeModel(),
+			apiKey: "sk-zen-test",
+			stream: true,
+		});
+
+		// The client adds `X-Api-Key` from `apiKey`; the bearer `Authorization`
+		// header must not be sent (Zen's Anthropic gateway rejects it).
+		expect(options.apiKey).toBe("sk-zen-test");
+		expect(options.defaultHeaders.Authorization).toBeUndefined();
 	});
 
 	it("unwraps structured Copilot credentials before setting Authorization", () => {

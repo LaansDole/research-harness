@@ -296,6 +296,12 @@ describe("Qwen chat-template wire shape", () => {
 			{ enable_thinking: false, preserve_thinking: true, chat_template_kwargs: { preserve_thinking: true } },
 		],
 		[
+			"discovered local Qwen with reasoning disabled",
+			{ reasoning: false },
+			{ disableReasoning: true },
+			{ enable_thinking: false, preserve_thinking: true, chat_template_kwargs: { preserve_thinking: true } },
+		],
+		[
 			// NIM's schema is `additionalProperties: false` (#2299): both kwargs live
 			// under chat_template_kwargs and must not clobber each other.
 			"NVIDIA NIM Qwen",
