@@ -1010,7 +1010,7 @@ describe("OpenAI responses history payload", () => {
 			provider: "github-copilot",
 			model: "gpt-5.6-sol",
 			stopReason: "stop",
-			usage: issue5002ZeroUsage,
+			usage: zeroUsage,
 			content: [
 				{
 					type: "thinking",
@@ -1051,7 +1051,7 @@ describe("OpenAI responses history payload", () => {
 				provider: "opencode-go",
 				model: "deepseek-v4-flash",
 				stopReason: "stop",
-				usage: issue5002ZeroUsage,
+				usage: zeroUsage,
 				content: [
 					{ type: "thinking", thinking: "Inspect bar.ts before editing." },
 					{ type: "text", text: "Edited bar.ts." },
@@ -1082,7 +1082,7 @@ describe("OpenAI responses history payload", () => {
 				provider: "anthropic",
 				model: "claude-sonnet-4-5",
 				stopReason: "stop",
-				usage: issue5002ZeroUsage,
+				usage: zeroUsage,
 				content: [
 					{ type: "thinking", thinking: "Cross-provider reasoning." },
 					{ type: "text", text: "Answer." },
@@ -1102,7 +1102,7 @@ describe("OpenAI responses history payload", () => {
 				provider: "opencode-go",
 				model: "deepseek-v4-flash",
 				stopReason: "stop",
-				usage: issue5002ZeroUsage,
+				usage: zeroUsage,
 				content: [{ type: "text", text: "Edited bar.ts." }],
 				timestamp: Date.now(),
 			};
@@ -1127,7 +1127,7 @@ describe("OpenAI responses history payload", () => {
 				provider: "opencode-go",
 				model: "deepseek-v4-flash",
 				stopReason: "stop",
-				usage: issue5002ZeroUsage,
+				usage: zeroUsage,
 				content: [
 					{ type: "thinking", thinking: "", itemId: "rs_upstream" },
 					{ type: "text", text: "Edited bar.ts." },
@@ -1164,7 +1164,7 @@ describe("OpenAI responses history payload", () => {
 				provider: "anthropic",
 				model: "claude-opus-4-5",
 				stopReason: "toolUse",
-				usage: issue5002ZeroUsage,
+				usage: zeroUsage,
 				content: [
 					{ type: "thinking", thinking: "Inspect bar.ts before editing.", thinkingSignature: "sig_anthropic" },
 					{ type: "toolCall", id: "toolu_read", name: "read", arguments: { path: "bar.ts" } },
@@ -1212,7 +1212,7 @@ describe("OpenAI responses history payload", () => {
 				provider: customDeepseek.provider,
 				model: customDeepseek.id,
 				stopReason: "stop",
-				usage: issue5002ZeroUsage,
+				usage: zeroUsage,
 				content: [{ type: "text", text: "Done." }],
 				providerPayload: createOpenAIResponsesHistoryPayload(
 					customDeepseek.provider,
@@ -1884,7 +1884,7 @@ describe("assistant text rewrites reaching Codex native replay", () => {
 			api: model.api,
 			provider: model.provider,
 			model: model.id,
-			usage: issue5002ZeroUsage,
+			usage: zeroUsage,
 			stopReason: "toolUse",
 			providerPayload: createOpenAIResponsesHistoryPayload(
 				model.provider,
