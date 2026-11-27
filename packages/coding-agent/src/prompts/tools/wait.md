@@ -8,6 +8,7 @@ Nothing you started running and no answer owed? Returns at once; so does a wait 
 - Local job? `wait` watches it, including `cmd &`. NEVER start a `pgrep`, `kill -0` or `sleep; check` poll.
 - An elapsed wait shows only new complete output lines: `<tail src="…" offset=N>` starts at source line N. `read` the source for skipped lines; no `sleep; tail` check.
 - Need a specific external PID to exit? Run `pidwait -p PID` once with a finite timeout. For remote state use its blocking watcher (e.g. `gh run watch`); only if none exists, use one bounded remote check in bash. NEVER ask the user to check back later.
+- Waiting on something no job of yours reports (a CI run, a deploy, a set time)? Start one async `bash` watcher with `timeout: 0` that exits once it holds (`until <check>; do sleep 60; done`), then {% if endTurn %}end your turn: its finish starts your next one{% else %}call `wait`: its finish ends the wait{% endif %}. NEVER ask the user to check back later instead.
 {% if endTurn %}
 - Nothing left but an expected result or reply? End your turn; its arrival wakes you. Need the result before you can answer? Use `wait`.
 {% elif untilNews %}
