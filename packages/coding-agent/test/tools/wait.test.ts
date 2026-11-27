@@ -694,6 +694,20 @@ describe("wait", () => {
 			},
 		);
 
+		test("a direct message still ends a job wait under wait.idleTimeout none", async () => {
+			const bridge = streamingMain();
+			const manager = new AsyncJobManager({ onJobComplete: () => {} });
+			const id = manager.register("bash", "build", async () => Promise.withResolvers<string>().promise, {
+				ownerId: "Main",
+			});
+			const waiting = new WaitTool(session(manager, "Main", false, idleTimeout("none"))).execute("wait-none", {});
+			expect(await stillPending(waiting)).toBe(true);
+			await IrcBus.global().send({ from: "Peer", to: "Main", body: "auth.ts is yours" });
+			expect((await waiting).details).toMatchObject({ op: "wait", interrupted: true });
+			expect(details(bridge.drainPending())).toMatchObject([{ from: "Peer", message: "auth.ts is yours" }]);
+			manager.cancel(id);
+		});
+
 		test("returns at once for direct messages queued before the wait, leaving them to inject oldest first", async () => {
 			const { manager, job, pending } = streamingMain();
 			for (const body of ["one", "two", "three"]) await send(body === "two" ? "Other" : "Peer", "Main", body);
