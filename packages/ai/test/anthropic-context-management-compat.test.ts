@@ -44,6 +44,7 @@ it.each([
 				{ status: 400 },
 			),
 		);
+<<<<<<< HEAD
 		await streamAnthropic(
 			model(spec),
 			{ messages: [userMessage("continue")] },
@@ -54,6 +55,66 @@ it.each([
 		expect(sent[0]?.beta.includes(betaHeader)).toBe(enabled);
 	},
 );
+=======
+	}) as typeof fetch;
+	const { promise, resolve } = Promise.withResolvers<{
+		context_management?: unknown;
+		thinking?: { type?: string };
+	}>();
+	await streamAnthropic(
+		model,
+		{ systemPrompt: [], messages: [{ role: "user", content: "continue", timestamp: 0 }] },
+		{
+			apiKey,
+			thinkingEnabled: true,
+			fetch: fetchMock,
+			onPayload: payload => resolve(payload as { context_management?: unknown; thinking?: { type?: string } }),
+		},
+	).result();
+	return { beta, payload: await promise };
+}
+
+describe("Anthropic context management compatibility", () => {
+	it("preserves context management when compatibility is omitted", async () => {
+		const request = await captureRequest(makeModel(), "test-key");
+
+		expect(request.payload.context_management).toBeDefined();
+		expect(request.beta).toContain("context-management-2025-06-27");
+	});
+
+	it.each([
+		["API-key", "test-key"],
+		["OAuth", "sk-ant-oat-test"],
+	])("omits context management from %s proxy requests without disabling thinking", async (_auth, apiKey) => {
+		const request = await captureRequest(makeModel(false), apiKey);
+
+		expect(request.payload.thinking?.type).toBe("enabled");
+		expect(request.payload.context_management).toBeUndefined();
+		expect(request.beta).not.toContain("context-management-2025-06-27");
+	});
+
+	// The Zen Anthropic proxy rejects `context_management` as an unrecognized field.
+	it("omits context_management and its beta on opencode-zen thinking requests", async () => {
+		const zenModel = buildModel({
+			id: "claude-haiku-4-5",
+			name: "Claude Haiku 4.5",
+			api: "anthropic-messages",
+			provider: "opencode-zen",
+			baseUrl: "https://opencode.ai/zen/v1",
+			reasoning: true,
+			input: ["text"],
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+			contextWindow: 200_000,
+			maxTokens: 8_192,
+		} as ModelSpec<"anthropic-messages">);
+		const request = await captureRequest(zenModel, "sk-zen-test");
+
+		expect(request.payload.thinking?.type).toBe("enabled");
+		expect(request.payload.context_management).toBeUndefined();
+		expect(request.beta).not.toContain("context-management-2025-06-27");
+	});
+});
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 
 function textTurnResponse(): Response {
 	const body = textEvents("ok")

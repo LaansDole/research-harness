@@ -13,6 +13,13 @@ import type { CustomTool } from "../src/extensibility/custom-tools/types";
 import { resolveLocalUrlToPath } from "../src/internal-urls";
 import { InteractiveMode, shouldEnterPlanModeOnStartup } from "../src/modes/interactive-mode";
 import { resolveToolCommand, type ToolCommandState } from "../src/tools/tool-commands";
+<<<<<<< HEAD
+=======
+
+import { cfgStartupQuiet } from "@oh-my-pi/pi-coding-agent/modes/settings";
+import { cfgPlanEnabled } from "@oh-my-pi/pi-coding-agent/plan-mode/settings";
+import { initTheme } from "../src/ui/theme/service";
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 import { createModeTerminal } from "./helpers/mode-terminal";
 import { createModeHarness, type ModeHarness } from "./helpers/tcodingagen19";
 
@@ -191,6 +198,7 @@ describe("InteractiveMode plan.defaultOnStartup", () => {
 	});
 
 	it("does not switch to the plan-role model after exit when the entry switch was deferred by streaming", async () => {
+<<<<<<< HEAD
 		await createHarness();
 		// Streaming throughout entry queues the plan-model switch instead of applying it.
 		Object.defineProperty(session, "isStreaming", { configurable: true, get: () => true });
@@ -199,6 +207,112 @@ describe("InteractiveMode plan.defaultOnStartup", () => {
 			thinkingLevel: undefined,
 			explicitThinkingLevel: false,
 			warning: undefined,
+=======
+		const created = createHarness(Settings.isolated());
+		const currentSession = session;
+		const planModel = currentSession?.modelRegistry.find("anthropic", "claude-haiku-4-5");
+		if (!currentSession || !planModel) throw new Error("Expected claude-haiku-4-5 in registry");
+
+		// Stream is active throughout entry: #applyPlanModeModel snapshots the
+		// previous (default) model and queues a pending switch to the plan model
+		// instead of applying it immediately.
+		Object.defineProperty(currentSession, "isStreaming", { configurable: true, get: () => true });
+		vi.spyOn(currentSession, "resolveRoleModelWithThinking").mockReturnValue({
+			model: planModel,
+			thinkingLevel: undefined,
+			explicitThinkingLevel: false,
+			warning: undefined,
+		});
+		// Avoid kicking off real session work during plan mode entry.
+		vi.spyOn(currentSession, "sendPlanModeContext").mockResolvedValue(undefined);
+
+		const setModelSpy = vi.spyOn(currentSession, "setModelTemporary").mockResolvedValue(undefined);
+
+		await created.handlePlanModeCommand();
+		expect(created.planModeEnabled).toBe(true);
+
+		vi.spyOn(created, "showHookConfirm").mockResolvedValue(true);
+		await created.handlePlanModeCommand();
+		expect(created.planModeEnabled).toBe(false);
+
+		// Stream ends → event-controller flushes any queued model switch.
+		await created.flushPendingModelSwitch();
+
+		// The deferred plan-role switch must be discarded on exit; otherwise the
+		// next user turn lands on the plan-role model outside plan mode.
+		expect(setModelSpy).not.toHaveBeenCalled();
+	});
+
+	it("discards a deferred plan-role change when the role returns to the active model", async () => {
+		const created = createHarness(Settings.isolated());
+		const currentSession = session;
+		if (!currentSession) throw new Error("Expected harness session");
+		await created.init({ suppressWelcomeIntro: true });
+		await created.handlePlanModeCommand();
+		const activePlanModel = currentSession.model;
+		const haiku = currentSession.modelRegistry.find("anthropic", "claude-haiku-4-5");
+		const opus = currentSession.modelRegistry.find("anthropic", "claude-opus-4-5");
+		if (!activePlanModel || !haiku || !opus) throw new Error("Expected plan models");
+		const replacementPlanModel =
+			activePlanModel.provider === haiku.provider && activePlanModel.id === haiku.id ? opus : haiku;
+
+		let isStreaming = false;
+		Object.defineProperty(currentSession, "isStreaming", { configurable: true, get: () => isStreaming });
+
+		isStreaming = true;
+		currentSession.settings.setModelRole("plan", `${replacementPlanModel.provider}/${replacementPlanModel.id}`);
+		currentSession.settings.setModelRole("plan", `${activePlanModel.provider}/${activePlanModel.id}`);
+		isStreaming = false;
+
+		const setModelSpy = vi.spyOn(currentSession, "setModelTemporary").mockResolvedValue(undefined);
+		await created.flushPendingModelSwitch();
+
+		expect(setModelSpy).not.toHaveBeenCalled();
+	});
+
+	it("applies a plan-role reassignment to an active plan session", async () => {
+		const created = createHarness(Settings.isolated());
+		const currentSession = session;
+		if (!currentSession) throw new Error("Expected harness session");
+		await created.init({ suppressWelcomeIntro: true });
+		await created.handlePlanModeCommand();
+		const activePlanModel = currentSession.model;
+		const haiku = currentSession.modelRegistry.find("anthropic", "claude-haiku-4-5");
+		const opus = currentSession.modelRegistry.find("anthropic", "claude-opus-4-5");
+		if (!activePlanModel || !haiku || !opus) throw new Error("Expected plan models");
+		const replacementPlanModel =
+			activePlanModel.provider === haiku.provider && activePlanModel.id === haiku.id ? opus : haiku;
+
+		const setModelSpy = vi.spyOn(currentSession, "setModelTemporary").mockResolvedValue(undefined);
+		currentSession.settings.setModelRole("plan", `${replacementPlanModel.provider}/${replacementPlanModel.id}`);
+		await Promise.resolve();
+
+		expect(setModelSpy).toHaveBeenCalledWith(replacementPlanModel, undefined);
+	});
+
+	it("does not enter plan mode when plan.enabled is false", async () => {
+		const created = createHarness(Settings.isolated());
+		if (!session) throw new Error("Expected harness session");
+		cfgPlanEnabled.set(session.settings, false);
+		const warning = vi.spyOn(created, "showWarning").mockImplementation(() => {});
+
+		await created.handlePlanModeCommand();
+
+		expect(created.planModeEnabled).toBe(false);
+		expect(warning).toHaveBeenCalledWith("Plan mode is disabled. Enable it in settings (plan.enabled).");
+	});
+
+	it("activates write when entering plan mode even if it was hidden by discoveryMode (issue #3165)", async () => {
+		// `plan-mode-active.md` instructs the agent to draft the plan file with
+		// `write` and refine it with `edit`. Under `tools.discoveryMode === "all"`
+		// `write` is hidden behind `search_tool_bm25` so it's in the registry but
+		// not the initial active set. Plan-mode entry must force-activate it or
+		// the agent only has `edit`, which fails on a non-existent file.
+		const writeTool = makeTool("write");
+		const created = createHarness(Settings.isolated({ "plan.defaultOnStartup": true, "compaction.enabled": false }), {
+			extraRegistryTools: [writeTool],
+			builtInToolNames: ["read", "write"],
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 		});
 		vi.spyOn(session, "sendPlanModeContext").mockResolvedValue(undefined);
 		const setModel = vi.spyOn(session, "setModelTemporary").mockResolvedValue(undefined);

@@ -1,10 +1,21 @@
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+<<<<<<< HEAD
 import type { Model, ModelSpec } from "@oh-my-pi/pi-ai/types";
 import { readModelCache, writeModelCache } from "@oh-my-pi/pi-catalog/model-cache";
 import { resolveProviderModels } from "@oh-my-pi/pi-catalog/model-manager";
 import { TempDir } from "@oh-my-pi/pi-utils/temp";
 import { testModel } from "./helpers/uai7";
+=======
+import * as fs from "node:fs/promises";
+import * as os from "node:os";
+import * as path from "node:path";
+import type { Model, ModelSpec } from "@oh-my-pi/pi-ai/types";
+import { buildModel } from "@oh-my-pi/pi-catalog/build";
+import { readModelCache, writeModelCache } from "@oh-my-pi/pi-catalog/model-cache";
+import { resolveProviderModels } from "@oh-my-pi/pi-catalog/model-manager";
+import { removeWithRetries } from "../../utils/src/temp";
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 
 const TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -35,6 +46,7 @@ function syntheticModel(id: string): ModelSpec<"openai-completions"> {
 	};
 }
 
+<<<<<<< HEAD
 let tempDir: TempDir;
 let dbPath: string;
 
@@ -43,6 +55,23 @@ beforeEach(async () => {
 	dbPath = tempDir.join("models.db");
 });
 afterEach(() => tempDir.remove());
+=======
+let tempDir = "";
+let dbPath = "";
+
+beforeEach(async () => {
+	tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "pi-ai-model-cache-"));
+	dbPath = path.join(tempDir, "models.db");
+});
+
+afterEach(async () => {
+	if (tempDir) {
+		await removeWithRetries(tempDir);
+		tempDir = "";
+		dbPath = "";
+	}
+});
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 
 describe("model cache migrations", () => {
 	it("invalidates and scrubs pre-v10 header-bearing cache rows", async () => {

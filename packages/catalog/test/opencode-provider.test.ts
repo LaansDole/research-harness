@@ -956,21 +956,172 @@ describe("OpenCode provider discovery", () => {
 	});
 });
 
-test("mergePreviousSnapshotModels drops retired and complete-seed providers' rows while restoring live ones", () => {
-	// #10416: #309 split `opencode` into `opencode-go` / `opencode-zen`; legacy rows survived as previous-snapshot
-	// zombies with no descriptor/auth path. CoralBricks' and Yolo-Auto's reviewed KDL seeds are their complete
-	// fallback catalogs, so host-retired ids must not return either.
-	const row = (provider: string, id: string) =>
-		buildModel(modelSpec(id, "openai-completions", provider, { baseUrl: "https://fixture.invalid/v1" }));
-	const merged = mergePreviousSnapshotModels(
-		[],
-		{
-			opencode: { "legacy-opencode-model": row("opencode", "legacy-opencode-model") },
-			coralbricks: { "retired-coral-model": row("coralbricks", "retired-coral-model") },
-			"yolo-auto": { "retired-yolo-model": row("yolo-auto", "retired-yolo-model") },
-			"fixture-provider": { "kept-fallback-model": row("fixture-provider", "kept-fallback-model") },
-		},
-		new Set(),
-	);
-	expect(merged.map(model => `${model.provider}/${model.id}`)).toEqual(["fixture-provider/kept-fallback-model"]);
+describe("OpenCode MiniMax M3 routing", () => {
+	const OPENCODE_ZEN_BASE = "https://opencode.ai/zen/v1";
+	const OPENCODE_GO_BASE = "https://opencode.ai/inference/go/v1";
+	const zenDescriptor = MODELS_DEV_PROVIDER_DESCRIPTORS.find(d => d.providerId === "opencode-zen");
+	const goDescriptor = MODELS_DEV_PROVIDER_DESCRIPTORS.find(d => d.providerId === "opencode-go");
+
+	// stencil.so declares these ids with `provider.npm = "@ai-sdk/anthropic"`,
+	// but the gateways serve them only at /v1/chat/completions; the per-id
+	// overrides must win over the @ai-sdk/anthropic → /v1/messages rule.
+	const npmAnthropic: ModelsDevModel = { provider: { npm: "@ai-sdk/anthropic" }, tool_call: true };
+
+	describe("opencode-zen", () => {
+		test.each([["minimax-m3"], ["minimax-m3-free"]])(
+			"%s resolves to openai-completions on /v1/chat/completions",
+			modelId => {
+				const resolved = zenDescriptor?.resolveApi?.(modelId, npmAnthropic);
+				expect(resolved).toEqual({ api: "openai-completions", baseUrl: OPENCODE_ZEN_BASE });
+			},
+		);
+	});
+
+	describe("opencode-go", () => {
+		test.each([["minimax-m3"], ["minimax-m3-free"]])(
+			"%s resolves to openai-completions on /v1/chat/completions",
+			modelId => {
+				const resolved = goDescriptor?.resolveApi?.(modelId, npmAnthropic);
+				expect(resolved).toEqual({ api: "openai-completions", baseUrl: OPENCODE_GO_BASE });
+			},
+		);
+	});
+
+	test("opencode-zen /v1/models refresh routes a freshly-discovered M3 to openai-completions", async () => {
+		let requestedUrl = "";
+		const mockFetch: FetchImpl = async input => {
+			requestedUrl = input instanceof Request ? input.url : String(input);
+			return Response.json({
+				data: [{ id: "minimax-m3-free", name: "MiniMax M3 Free", context_length: 200000 }],
+			});
+		};
+
+		const options = opencodeZenModelManagerOptions({ apiKey: "opencode-test-key", fetch: mockFetch });
+		const models = await options.fetchDynamicModels?.();
+		const m3 = models?.find(model => model.id === "minimax-m3-free");
+
+		expect(requestedUrl).toBe("https://opencode.ai/zen/v1/models");
+		expect(m3?.api).toBe("openai-completions");
+		expect(m3?.baseUrl).toBe("https://opencode.ai/zen/v1");
+	});
+
+	test("opencode-go /v1/models refresh routes a freshly-discovered M3 to openai-completions", async () => {
+		let requestedUrl = "";
+		const mockFetch: FetchImpl = async input => {
+			requestedUrl = input instanceof Request ? input.url : String(input);
+			return Response.json({
+				data: [{ id: "minimax-m3", name: "MiniMax M3", context_length: 200000 }],
+			});
+		};
+
+		const options = opencodeGoModelManagerOptions({ apiKey: "opencode-test-key", fetch: mockFetch });
+		const models = await options.fetchDynamicModels?.();
+		const m3 = models?.find(model => model.id === "minimax-m3");
+
+		expect(requestedUrl).toBe(`${OPENCODE_GO_BASE}/models`);
+		expect(m3?.api).toBe("openai-completions");
+		expect(m3?.baseUrl).toBe(OPENCODE_GO_BASE);
+	});
+});
+
+describe("issue #10416 — retired bare opencode provider", () => {
+	// #309 split `opencode` into `opencode-go` / `opencode-zen`, and models.dev's
+	// `opencode` key is remapped to `opencode-zen`. The legacy `opencode` rows
+	// survived as previous-snapshot zombies and surfaced in the picker as a dead
+	// provider with no descriptor/auth path.
+	test("prunes bare `opencode` rows while restoring live previous-snapshot providers", () => {
+		const staleModel = buildModel({
+			id: "legacy-opencode-model",
+			name: "Legacy OpenCode Model",
+			api: "openai-completions",
+			provider: "opencode",
+			baseUrl: "https://legacy.invalid/v1",
+			reasoning: false,
+			input: ["text"],
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+			contextWindow: 128_000,
+			maxTokens: 16_384,
+		});
+		const liveModel = buildModel({
+			id: "live-fallback-model",
+			name: "Live Fallback Model",
+			api: "openai-completions",
+			provider: "fixture-provider",
+			baseUrl: "https://fixture.invalid/v1",
+			reasoning: false,
+			input: ["text"],
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+			contextWindow: 128_000,
+			maxTokens: 16_384,
+		});
+
+		const merged = mergePreviousSnapshotModels(
+			[],
+			{
+				opencode: { [staleModel.id]: staleModel },
+				"fixture-provider": { [liveModel.id]: liveModel },
+			},
+			new Set(),
+		);
+
+		expect(merged.map(model => `${model.provider}/${model.id}`)).toEqual(["fixture-provider/live-fallback-model"]);
+	});
+});
+
+describe("mergePreviousSnapshotModels — static-seed-complete providers", () => {
+	// CoralBricks' reviewed KDL seed is the complete documented fallback
+	// catalog (`bundle="always"`; `/v1/models` is key-protected), and
+	// Yolo-Auto's is the same. A host-retired id must not return as a
+	// previous-snapshot zombie while other providers' unfetched rows are
+	// still restored.
+	test("drops previous-snapshot rows for providers whose seed is the complete fallback catalog", () => {
+		const coralZombie = buildModel({
+			id: "retired-coral-model",
+			name: "Retired Coral Model",
+			api: "openai-completions",
+			provider: "coralbricks",
+			baseUrl: "https://inference.coralbricks.ai/v1",
+			reasoning: true,
+			input: ["text", "image"],
+			cost: { input: 0.15, output: 0.5, cacheRead: 0, cacheWrite: 0.23 },
+			contextWindow: 1_048_576,
+			maxTokens: 131_072,
+		});
+		const yoloZombie = buildModel({
+			id: "retired-yolo-model",
+			name: "Retired Yolo Model",
+			api: "openai-completions",
+			provider: "yolo-auto",
+			baseUrl: "https://yolo.invalid/v1",
+			reasoning: false,
+			input: ["text"],
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+			contextWindow: 128_000,
+			maxTokens: 16_384,
+		});
+		const kept = buildModel({
+			id: "kept-fallback-model",
+			name: "Kept Fallback Model",
+			api: "openai-completions",
+			provider: "fixture-provider",
+			baseUrl: "https://fixture.invalid/v1",
+			reasoning: false,
+			input: ["text"],
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+			contextWindow: 128_000,
+			maxTokens: 16_384,
+		});
+
+		const merged = mergePreviousSnapshotModels(
+			[],
+			{
+				coralbricks: { [coralZombie.id]: coralZombie },
+				"yolo-auto": { [yoloZombie.id]: yoloZombie },
+				"fixture-provider": { [kept.id]: kept },
+			},
+			new Set(),
+		);
+
+		expect(merged.map(model => `${model.provider}/${model.id}`)).toEqual(["fixture-provider/kept-fallback-model"]);
+	});
 });

@@ -241,6 +241,12 @@ describe("DeepSeek V4 keeps reasoning with tools", () => {
 		};
 	}
 
+	function abortedSignal(): AbortSignal {
+		const controller = new AbortController();
+		controller.abort();
+		return controller.signal;
+	}
+
 	interface CaptureOptions {
 		tools?: Tool[];
 		reasoning?: Effort;
@@ -254,7 +260,7 @@ describe("DeepSeek V4 keeps reasoning with tools", () => {
 		const { promise, resolve } = Promise.withResolvers<unknown>();
 		streamOpenAICompletions(model, contextWithTools(options.tools), {
 			apiKey: "test-key",
-			signal: AbortSignal.abort(),
+			signal: abortedSignal(),
 			reasoning: options.disableReasoning ? undefined : (options.reasoning ?? Effort.High),
 			disableReasoning: options.disableReasoning,
 			toolChoice: "auto",

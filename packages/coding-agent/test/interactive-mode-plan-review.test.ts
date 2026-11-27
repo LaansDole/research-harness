@@ -691,12 +691,52 @@ describe("InteractiveMode plan review rendering", () => {
 		expect(prompt).not.toHaveBeenCalled();
 	});
 
+<<<<<<< HEAD
 	it("a dismissed review cannot inject an approved plan after /plan exits", async () => {
 		mode.stop();
 		await mode.shell.stop();
 		term.dispose();
 		await session.dispose();
 		const model = modelRegistry.find("anthropic", SONNET_ID)!;
+=======
+	it("pausing plan mode closes an open review so it cannot approve the paused plan", async () => {
+		await mode.handlePlanModeCommand();
+		const planFilePath = mode.planModePlanFilePath;
+		if (!planFilePath) throw new Error("Plan mode did not set a plan path");
+		await Bun.write(
+			resolveLocalUrlToPath(planFilePath, {
+				getArtifactsDir: () => session.sessionManager.getArtifactsDir(),
+				getSessionId: () => session.sessionManager.getSessionId(),
+			}),
+			"# Plan\n\nEdit files.",
+		);
+		const prompt = vi.spyOn(session, "prompt").mockResolvedValue(undefined as never);
+		vi.spyOn(mode, "showHookConfirm").mockResolvedValue(true);
+		const opened = Promise.withResolvers<void>();
+		const review = mode.handlePlanApproval(
+			{ planFilePath, planExists: true, title: "Plan" },
+			{ abortTurn: false, onOpened: () => opened.resolve() },
+		);
+		await opened.promise;
+		if (!mode.shell.overlays.open()) throw new Error("Plan review did not open");
+
+		await mode.handlePlanModeCommand();
+		// A late Enter on the stale review would otherwise pick "Approve and execute".
+		term.press("enter");
+		await review;
+
+		expect(mode.planModePaused).toBe(true);
+		expect(mode.shell.overlays.open()).toBe(false);
+		expect(prompt).not.toHaveBeenCalled();
+	});
+
+	it("a dismissed review cannot inject an approved plan after /plan pauses", async () => {
+		mode.stop();
+		await session.dispose();
+
+		const model = modelRegistry.find("anthropic", "claude-sonnet-4-5");
+		if (!model) throw new Error("Expected claude-sonnet-4-5 to exist in registry");
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 		const messageCounts: number[] = [];
 		session = new AgentSession({
 			agent: new Agent({
@@ -706,7 +746,11 @@ describe("InteractiveMode plan review rendering", () => {
 				streamFn: (_model, context) => {
 					messageCounts.push(context.messages.length);
 					const response = assistantWithUsage({
+<<<<<<< HEAD
 						content: [{ type: "text", text: "Two steps." }],
+=======
+						content: [{ type: "text", text: "The plan has two steps." }],
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 						model: model.id,
 					});
 					const stream = new AssistantMessageEventStream();
@@ -720,6 +764,45 @@ describe("InteractiveMode plan review rendering", () => {
 			sessionManager: SessionManager.create(tempDir.path(), tempDir.path()),
 			settings: Settings.isolated({ "compaction.enabled": false }),
 			modelRegistry,
+<<<<<<< HEAD
+=======
+		});
+		await mode.shell.stop();
+		term.dispose();
+		await createMode();
+
+		await mode.handlePlanModeCommand();
+		const planFilePath = mode.planModePlanFilePath;
+		if (!planFilePath) throw new Error("Plan mode did not set a plan path");
+		await Bun.write(
+			resolveLocalUrlToPath(planFilePath, {
+				getArtifactsDir: () => session.sessionManager.getArtifactsDir(),
+				getSessionId: () => session.sessionManager.getSessionId(),
+			}),
+			"# Plan\n\nEdit files to answer a question.",
+		);
+		const opened = Promise.withResolvers<void>();
+		const review = mode.handlePlanApproval(
+			{ planFilePath, planExists: true, title: "Plan" },
+			{ abortTurn: false, onOpened: () => opened.resolve() },
+		);
+		await opened.promise;
+		if (!mode.shell.overlays.open()) throw new Error("Plan review did not open");
+		term.press("ctrl+c");
+		await review;
+		vi.spyOn(mode, "showHookConfirm").mockResolvedValue(true);
+		await mode.handlePlanModeCommand();
+		await session.prompt("What does the second step mean?");
+		expect(session.sessionManager.buildSessionContext().mode).toBe("plan_paused");
+		expect(messageCounts).toEqual([1]);
+	});
+
+	it("delivers a request to every extension before delivering its synchronous resolution", async () => {
+		const planFilePath = "local://PLAN.md";
+		const resolvedPlanPath = resolveLocalUrlToPath(planFilePath, {
+			getArtifactsDir: () => session.sessionManager.getArtifactsDir(),
+			getSessionId: () => session.sessionManager.getSessionId(),
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 		});
 		await createMode();
 

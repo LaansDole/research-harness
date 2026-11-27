@@ -215,7 +215,13 @@ describe("discoverAuthStorage auth-broker snapshot cache", () => {
 				port: 0,
 				fetch: () => new Response("unavailable", { status: ++served === 1 ? 503 : 401 }),
 			});
+<<<<<<< HEAD
 			brokerEnv(server.url.toString());
+=======
+			process.env.OMP_AUTH_BROKER_URL = server.url.toString();
+			process.env.OMP_AUTH_BROKER_TOKEN = TOKEN;
+			process.env.OMP_AUTH_BROKER_SNAPSHOT_TTL_MS = "0";
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 			const previous = setInteractiveHost(interactive);
 			let stderr = "";
 			vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => {

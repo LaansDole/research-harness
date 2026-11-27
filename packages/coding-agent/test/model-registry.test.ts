@@ -2095,4 +2095,67 @@ describe("ModelRegistry", () => {
 			}
 		});
 	});
+
+	describe("effort-tier variant collapsing", () => {
+		let kiroTwins: ModelRegistry;
+		beforeAll(() => {
+			kiroTwins = readonlyRegistry({
+				providers: {
+					newapi: providerConfig("https://newapi.example.com/v1", [
+						{ id: "[Kiro] claude-opus-4-7" },
+						{ id: "[Kiro] claude-opus-4-7-thinking" },
+					]),
+				},
+			});
+		});
+
+		test("collapses X/X-thinking twins from custom providers", () => {
+			const models = getModelsForProvider(kiroTwins, "newapi");
+			expect(models.map(m => m.id)).toEqual(["[Kiro] claude-opus-4-7"]);
+			// Effort routing to the consumed twin forces reasoning even though
+			// the config never marked it.
+			expect(models[0]?.reasoning).toBe(true);
+			expect(models[0]?.thinking?.effortRouting?.[Effort.High]).toBe("[Kiro] claude-opus-4-7-thinking");
+			expect(models[0]?.thinking?.effortRouting?.off).toBe("[Kiro] claude-opus-4-7");
+			// Saved selectors for the consumed twin resolve via the grammar alias.
+			expect(kiroTwins.find("newapi", "[Kiro] claude-opus-4-7-thinking")?.id).toBe("[Kiro] claude-opus-4-7");
+		});
+
+		test("a gateway model id with an @upstream prefix keeps its full wire id at every effort", () => {
+			const modelsPath = path.join(tempDir, "models.yml");
+			fs.writeFileSync(
+				modelsPath,
+				`providers:
+  gateway:
+    baseUrl: https://gateway.example.com/v1
+    api: openai-completions
+    apiKey: test
+    authHeader: true
+    headers:
+      x-portkey-api-key: test
+    models:
+      - id: "@modal/GLM-5-2-FP8"
+        name: glm-5p2 (modal)
+        reasoning: true
+        input: [text]
+        contextWindow: 1048576
+        maxTokens: 131072
+        compat:
+          thinkingFormat: openai
+          supportsReasoningEffort: true
+          reasoningEffortMap:
+            minimal: none
+            low: low
+            medium: medium
+            high: high
+            xhigh: max
+`,
+			);
+			const registry = new ModelRegistry(authStorage, modelsPath);
+			const model = registry.find("gateway", "@modal/GLM-5-2-FP8");
+			expect(model).toBeDefined();
+			expect(resolveWireModelId(model!, Effort.High)).toBe("@modal/GLM-5-2-FP8");
+			expect(resolveWireModelId(model!, undefined)).toBe("@modal/GLM-5-2-FP8");
+		});
+	});
 });

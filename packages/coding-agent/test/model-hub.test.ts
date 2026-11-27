@@ -115,6 +115,10 @@ interface RegistryOverrides {
 	getAll?: () => Model[];
 	getDiscoverableProviders?: () => string[];
 	getProviderDiscoveryState?: (providerId: string) => unknown;
+<<<<<<< HEAD
+=======
+	find?: (provider: string, id: string) => Model | undefined;
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 	hasAuth?: (providerId: string) => boolean;
 }
 
@@ -431,6 +435,7 @@ describe("ModelHub", () => {
 
 		test("keeps focus on a surviving provider when the focused entry vanishes on refresh", async () => {
 			vi.useFakeTimers();
+<<<<<<< HEAD
 			// A keyless discoverable local endpoint starts visible ("empty"), then its on-focus
 			// refresh finds it unreachable and it flips to hidden, vanishing from the list.
 			let localStatus = "empty";
@@ -441,6 +446,299 @@ describe("ModelHub", () => {
 						id === "delta-local" ? { optional: true, status: localStatus } : undefined,
 					refreshProvider: async id => {
 						if (id === "delta-local") localStatus = "unavailable";
+=======
+			try {
+				const models = [makeModel("alpha", "m"), makeModel("beta", "m"), makeModel("gamma", "m")];
+				// A keyless discoverable local endpoint: starts visible (discovery
+				// "empty"), then its on-focus refresh finds it unreachable and it
+				// flips to hidden (optional + "unavailable"), vanishing from the list.
+				let localStatus = "empty";
+				const { hub } = createHub({
+					models,
+					registry: {
+						getDiscoverableProviders: () => ["delta-local"],
+						getProviderDiscoveryState: providerId =>
+							providerId === "delta-local" ? { optional: true, status: localStatus } : undefined,
+						refreshProvider: async providerId => {
+							if (providerId === "delta-local") localStatus = "unavailable";
+						},
+					},
+				});
+
+				// Sidebar order: Roles, All models, [sep], alpha, beta, delta-local, gamma.
+				// Hop down onto the keyless provider, which schedules its refresh.
+				hub.handleInput(DOWN); // all → alpha
+				hub.handleInput(DOWN); // alpha → beta
+				hub.handleInput(DOWN); // beta → delta-local
+				expect(normalize(hub.render(220))).toContain("delta-local ·");
+
+				// Fire the debounced on-focus refresh, then flush the async rebuild
+				// (refreshProvider resolves on a microtask before #syncFromRegistryState).
+				vi.advanceTimersByTime(200);
+				await Promise.resolve();
+				await Promise.resolve();
+
+				// delta-local is gone; focus must land on the neighbouring provider,
+				// not snap back to "All models" at the top.
+				const rendered = normalize(hub.render(220));
+				expect(rendered).not.toContain("All available models");
+				expect(rendered).toContain("gamma ·");
+			} finally {
+				vi.useRealTimers();
+			}
+		});
+	});
+
+	describe("discoverable provider sidebar visibility", () => {
+		// Optional discoverable providers (implicit ollama, llama.cpp, lm-studio)
+		// stay hidden while discovery is "idle" or "unavailable"; explicitly
+		// configured or authed providers stay visible, and hidden ones are
+		// re-probed once per open so a freshly started server resurfaces its tab.
+		function discoveryState(provider: string, status: string, optional = true): unknown {
+			return { provider, status, optional, stale: false, models: [] };
+		}
+
+		/** Flush the constructor's freshness-check promise chain and any re-probes. */
+		async function settle(): Promise<void> {
+			for (let i = 0; i < 5; i++) {
+				await Bun.sleep(0);
+			}
+		}
+
+		test("hides an implicit local provider whose discovery never ran (idle)", async () => {
+			const { hub } = createHub({
+				models: [makeModel("prov-a", "model-a")],
+				registry: {
+					getDiscoverableProviders: () => ["lm-studio"],
+					getProviderDiscoveryState: id => discoveryState(id, "idle"),
+				},
+			});
+			await settle();
+			const rendered = normalize(hub.render(220));
+			expect(rendered).toContain("prov-a");
+			expect(rendered).not.toContain("lm-studio");
+		});
+
+		test("hides an implicit local provider whose endpoint is unreachable (unavailable)", async () => {
+			const { hub } = createHub({
+				models: [makeModel("prov-a", "model-a")],
+				registry: {
+					getDiscoverableProviders: () => ["lm-studio"],
+					getProviderDiscoveryState: id => discoveryState(id, "unavailable"),
+				},
+			});
+			await settle();
+			expect(normalize(hub.render(220))).not.toContain("lm-studio");
+		});
+
+		test("keeps a reachable local provider visible even when it serves zero models (empty)", async () => {
+			const { hub } = createHub({
+				models: [makeModel("prov-a", "model-a")],
+				registry: {
+					getDiscoverableProviders: () => ["lm-studio"],
+					getProviderDiscoveryState: id => discoveryState(id, "empty"),
+				},
+			});
+			await settle();
+			expect(normalize(hub.render(220))).toContain("lm-studio");
+		});
+
+		test("keeps an explicitly configured discovery provider visible when unreachable", async () => {
+			// models.yml discovery providers carry optional: false; hiding them
+			// would bury a misconfigured baseUrl instead of surfacing it.
+			const { hub } = createHub({
+				models: [makeModel("prov-a", "model-a")],
+				registry: {
+					getDiscoverableProviders: () => ["my-endpoint"],
+					getProviderDiscoveryState: id => discoveryState(id, "unavailable", false),
+				},
+			});
+			await settle();
+			expect(normalize(hub.render(220))).toContain("my-endpoint");
+		});
+
+		test("keeps a discoverable provider with stored auth visible", async () => {
+			const { hub } = createHub({
+				models: [makeModel("prov-a", "model-a")],
+				registry: {
+					getDiscoverableProviders: () => ["lm-studio"],
+					getProviderDiscoveryState: id => discoveryState(id, "unavailable"),
+					hasAuth: id => id === "lm-studio",
+				},
+			});
+			await settle();
+			expect(normalize(hub.render(220))).toContain("lm-studio");
+		});
+
+		test("keeps a discoverable provider visible when discovery state is unknown", async () => {
+			// Fail open: no recorded discovery state means the registry has not
+			// probed at all yet, so the tab stays until discovery says otherwise.
+			const { hub } = createHub({
+				models: [makeModel("prov-a", "model-a")],
+				registry: {
+					getDiscoverableProviders: () => ["lm-studio"],
+					getProviderDiscoveryState: () => undefined,
+				},
+			});
+			await settle();
+			expect(normalize(hub.render(220))).toContain("lm-studio");
+		});
+
+		test("a stale catalog refresh resurfaces a hidden local when its server appears", async () => {
+			let serving = false;
+			let checks = 0;
+			const { hub } = createHub({
+				models: () => {
+					if (serving) return [makeModel("prov-a", "model-a"), makeModel("lm-studio", "local-model")];
+					return [makeModel("prov-a", "model-a")];
+				},
+				registry: {
+					getDiscoverableProviders: () => ["lm-studio"],
+					getProviderDiscoveryState: id => discoveryState(id, serving ? "ok" : "unavailable"),
+					refreshIfStale: async () => {
+						checks++;
+						serving = true;
+						return true;
+					},
+				},
+			});
+			await settle();
+			expect(checks).toBe(1);
+			const rendered = normalize(hub.render(220));
+			expect(rendered).toContain("lm-studio");
+			expect(rendered).toContain("local-model");
+		});
+
+		test("does not refresh a hidden local that stays down more than once when the hub opens", async () => {
+			let checks = 0;
+			const { hub } = createHub({
+				models: [makeModel("prov-a", "model-a")],
+				registry: {
+					getDiscoverableProviders: () => ["lm-studio"],
+					getProviderDiscoveryState: id => discoveryState(id, "unavailable"),
+					refreshIfStale: async () => {
+						checks++;
+						return true;
+					},
+				},
+			});
+			await settle();
+			expect(checks).toBe(1);
+			expect(normalize(hub.render(220))).not.toContain("lm-studio");
+		});
+	});
+
+	describe("discovery status hints", () => {
+		async function openProviderTab(state: Record<string, unknown>): Promise<LayerTerminal> {
+			const { hub } = createHub({
+				models: [],
+				registry: {
+					getDiscoverableProviders: () => ["vllm"],
+					getProviderDiscoveryState: () => state,
+				},
+			});
+			await Bun.sleep(0);
+			// Scope-hop is the default arrow mode: one Down moves All models → the
+			// sole provider entry (separators are skipped).
+			hub.handleInput(DOWN);
+			await Bun.sleep(0);
+			return hub;
+		}
+
+		test("shows a provider-tab hint when discovery succeeds but returns zero models", async () => {
+			const hub = await openProviderTab({
+				provider: "vllm",
+				status: "empty",
+				optional: false,
+				stale: false,
+				fetchedAt: Date.now(),
+				models: [],
+			});
+
+			const rendered = normalize(hub.render(200));
+			expect(rendered).toContain("Discovery succeeded but returned 0 models");
+			expect(rendered).toContain("/models returns { data: [{ id }] }");
+		});
+
+		test("shows a provider-tab hint when the discovery endpoint returns 404", async () => {
+			const hub = await openProviderTab({
+				provider: "vllm",
+				status: "unavailable",
+				optional: false,
+				stale: false,
+				fetchedAt: Date.now(),
+				models: [],
+				error: "HTTP 404 from http://192.168.5.3:8085/v1/models",
+			});
+
+			const rendered = normalize(hub.render(200));
+			expect(rendered).toContain("http://192.168.5.3:8085/v1/models returned 404");
+			expect(rendered).toContain("baseUrl");
+		});
+	});
+
+	describe("typing focus", () => {
+		test("typing on All models switches focus to model list and navigates results with arrows", () => {
+			const modelA = makeModel("test", "model-a");
+			const modelB = makeModel("test", "model-b");
+			const { hub, onAssign } = createHub({
+				models: [modelA, modelB],
+				scoped: true,
+			});
+
+			// Type to search; focus moves from the sidebar to the model list.
+			for (const ch of "model") hub.handleInput(ch);
+
+			// Down arrow navigates within the model list (from model-a to model-b)
+			hub.handleInput(DOWN);
+			hub.handleInput("\n"); // open role strip for model-b
+			expect(footerLine(hub.render(220))).toContain("model-b →");
+
+			hub.handleInput("\n"); // assign to default
+			expect(onAssign.mock.calls[0]?.[0]).toBe(modelB);
+		});
+
+		test("typing while on Roles in scope focus switches to All models and focuses model list", () => {
+			const model = makeModel("prov-a", "target-model");
+			const { hub } = createHub({ models: [model] });
+
+			hub.handleInput(UP); // All models → Roles (scope focus)
+
+			// Typing a search character switches away from Roles to All models and focuses list
+			hub.handleInput("t");
+			expect(normalize(hub.render(220))).toContain("All available models");
+		});
+
+		test("typing while on a locked provider in scope focus switches to All models and focuses model list", () => {
+			const model = makeModel("anthropic", "claude-locked-test");
+			const { hub } = createHub({
+				models: [model],
+				registry: { getAvailable: () => [] },
+			});
+
+			hub.handleInput(DOWN); // All models → locked anthropic
+			expect(normalize(hub.render(220))).toContain("anthropic has no credentials configured");
+
+			// Typing a search character switches to All models and focuses list
+			hub.handleInput("t");
+			expect(normalize(hub.render(220))).toContain("All available models");
+		});
+	});
+
+	describe("quick-switch cycle and custom roles", () => {
+		test("c toggles cycle membership, [ reorders, and the preview tracks the order", () => {
+			const model = makeModel("test", "cycle-model");
+			const settings = Settings.isolated({});
+			const changes: string[][] = [];
+			const { hub } = createHub({
+				models: [model],
+				scoped: true,
+				settings,
+				callbacks: {
+					onCycleOrderChange: order => {
+						changes.push([...order]);
+						cfgCycleOrder.set(settings, order);
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 					},
 				},
 			});

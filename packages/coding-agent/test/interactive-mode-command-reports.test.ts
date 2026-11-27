@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { InputController } from "@oh-my-pi/pi-coding-agent/modes/controllers/input-controller";
 import { cfgSnapcompactSystemPrompt } from "@oh-my-pi/pi-coding-agent/session/context-settings";
@@ -9,6 +10,31 @@ import { currentTheme } from "@oh-my-pi/pi-tui/theme/runtime";
 import { withTimeout } from "@oh-my-pi/pi-utils";
 import * as snapcompact from "@oh-my-pi/snapcompact";
 import { useModeHarness } from "./helpers/tcodingagen19";
+=======
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "bun:test";
+import * as path from "node:path";
+import { Agent } from "@oh-my-pi/pi-agent-core";
+import { ModelRegistry } from "@oh-my-pi/pi-coding-agent/config/model-registry";
+import { resetSettingsForTest, Settings } from "@oh-my-pi/pi-coding-agent/config/settings";
+import { InputController } from "@oh-my-pi/pi-coding-agent/modes/controllers/input-controller";
+import { InteractiveMode } from "@oh-my-pi/pi-coding-agent/modes/interactive-mode";
+import { AgentSession } from "@oh-my-pi/pi-coding-agent/session/agent-session";
+import { AuthStorage } from "@oh-my-pi/pi-coding-agent/session/auth-storage";
+import { HistoryStorage } from "@oh-my-pi/pi-coding-agent/session/history-storage";
+import { SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manager";
+import { type JSXNode, jsx, type UiNode } from "@oh-my-pi/pi-tui";
+import { staticEnvironment } from "@oh-my-pi/pi-tui/term/paint";
+import { describeTree } from "@oh-my-pi/pi-tui/testing/corpus";
+import { currentTheme } from "@oh-my-pi/pi-tui/theme/runtime";
+import { TempDir } from "@oh-my-pi/pi-utils";
+import { initTheme } from "../src/ui/theme/service";
+import { createModeTerminal, type ModeTerminal } from "./helpers/mode-terminal";
+
+/** A plain transcript line. */
+function line(text: string): () => JSXNode {
+	return () => jsx("text", { text });
+}
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 
 /** Whether `node` is `root` or inside it. */
 function within(root: UiNode, node: UiNode | null): boolean {
@@ -17,10 +43,16 @@ function within(root: UiNode, node: UiNode | null): boolean {
 
 /** A node as the native backend describes it. */
 interface Described {
+<<<<<<< HEAD
+=======
+	readonly k: string;
+	readonly p?: Readonly<Record<string, unknown>>;
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 	readonly scroll?: unknown;
 	readonly c?: readonly Described[];
 }
 
+<<<<<<< HEAD
 const nodes = (root: Described): Described[] => [root, ...(root.c ?? []).flatMap(nodes)];
 
 describe("InteractiveMode command reports", () => {
@@ -48,6 +80,64 @@ describe("InteractiveMode command reports", () => {
 		mode.shell.focus(mode.composer.field);
 		new InputController(mode).setupKeyHandlers();
 		const abort = vi.spyOn(h.session, "abort");
+=======
+describe("InteractiveMode command reports", () => {
+	let authStorage: AuthStorage;
+	let mode: InteractiveMode;
+	let session: AgentSession;
+	let streaming = true;
+	let tempDir: TempDir;
+	let term: ModeTerminal;
+
+	beforeAll(() => {
+		initTheme();
+	});
+
+	beforeEach(async () => {
+		resetSettingsForTest();
+		tempDir = TempDir.createSync("@pi-command-reports-");
+		await Settings.init({ inMemory: true, cwd: tempDir.path() });
+		authStorage = await AuthStorage.create(path.join(tempDir.path(), "testauth.db"));
+		const modelRegistry = new ModelRegistry(authStorage);
+		const model = modelRegistry.find("anthropic", "claude-sonnet-4-5");
+		if (!model) throw new Error("Expected claude-sonnet-4-5 test model");
+		session = new AgentSession({
+			agent: new Agent({ initialState: { model, systemPrompt: ["Test"], tools: [], messages: [] } }),
+			sessionManager: SessionManager.create(tempDir.path(), tempDir.path()),
+			settings: Settings.isolated(),
+			modelRegistry,
+		});
+		streaming = true;
+		Object.defineProperty(session, "isStreaming", { configurable: true, get: () => streaming });
+		// Reports and sheets run on the shell: keys reach them through the terminal.
+		term = createModeTerminal({ columns: 100, rows: 40 });
+		await term.start();
+		mode = new InteractiveMode(session, "test", undefined, undefined, undefined, undefined, term.frame);
+		mode.isInitialized = true;
+	});
+
+	afterEach(async () => {
+		mode?.stop();
+		await mode?.shell.stop();
+		term?.dispose();
+		HistoryStorage.close();
+		vi.restoreAllMocks();
+		await session?.dispose();
+		authStorage?.close();
+		tempDir?.removeSync();
+		resetSettingsForTest();
+	});
+
+	/** Natively, reports open as sheets (Tern). */
+	const goNative = () => vi.spyOn(mode.shell, "native").mockReturnValue(true);
+	const report = () => mode.shell.dock.slot("report");
+
+	it("docks a short report above the editor without touching the streaming transcript; Esc removes it", async () => {
+		const streamedReply = mode.present(line("agent is streaming"), { live: true });
+		mode.shell.focus(mode.composer.field);
+		new InputController(mode).setupKeyHandlers();
+		const abort = vi.spyOn(session, "abort");
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 
 		mode.handleToolsCommand();
 
@@ -64,6 +154,7 @@ describe("InteractiveMode command reports", () => {
 	});
 
 	it("natively opens reports as focused sheets like /usage whose long bodies scroll; Esc closes them", async () => {
+<<<<<<< HEAD
 		const { mode, term } = h;
 		goNative();
 		const sheet = () => mode.shell.overlays.top();
@@ -74,6 +165,27 @@ describe("InteractiveMode command reports", () => {
 
 		mode.handleToolsCommand();
 		expect(tree()).toMatchObject({ k: "overlay", p: { size: "lg", modal: true } });
+=======
+		goNative();
+		streaming = false;
+		const sheet = () => mode.shell.overlays.top();
+		const describe = (): Described | undefined => {
+			const node = sheet()?.node;
+			return node ? (describeTree(node, staticEnvironment(currentTheme())) as Described) : undefined;
+		};
+		const find = (root: Described | undefined, test: (node: Described) => boolean): Described | undefined => {
+			if (!root) return undefined;
+			if (test(root)) return root;
+			for (const child of root.c ?? []) {
+				const found = find(child, test);
+				if (found) return found;
+			}
+			return undefined;
+		};
+
+		mode.handleToolsCommand();
+		expect(describe()).toMatchObject({ k: "overlay", p: { size: "lg", modal: true } });
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 		expect(within(sheet()!.node, mode.shell.focused())).toBe(true);
 		expect(mode.shell.transcript.blocks()).toHaveLength(0);
 		expect(report().occupied()).toBe(false);
@@ -84,6 +196,7 @@ describe("InteractiveMode command reports", () => {
 		expect(first?.closed).toBe(true);
 		expect(mode.shell.overlays.nodes()).toHaveLength(1);
 		// The sheet body is the terminal's scroller; Page Down reaches it as a scroll request.
+<<<<<<< HEAD
 		const bodyScroll = () => {
 			const root = tree();
 			return root && nodes(root).find(node => node.scroll !== undefined)?.scroll;
@@ -94,12 +207,23 @@ describe("InteractiveMode command reports", () => {
 			await term.settle();
 			expect(bodyScroll()).toEqual({ by: "page-down", n });
 		}
+=======
+		const bodyScroll = () => find(describe(), node => node.scroll !== undefined)?.scroll;
+		expect(bodyScroll()).toBeUndefined();
+		term.press("pagedown");
+		await term.settle();
+		expect(bodyScroll()).toEqual({ by: "page-down", n: 1 });
+		term.press("pagedown");
+		await term.settle();
+		expect(bodyScroll()).toEqual({ by: "page-down", n: 2 });
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 
 		term.press("escape");
 		await term.waitFor(() => !mode.shell.overlays.open());
 		expect(mode.shell.focused()).toBe(mode.composer.field);
 	});
 
+<<<<<<< HEAD
 	it("closes an open native report sheet when the transcript is reset for another session", async () => {
 		goNative();
 		await h.mode.handleContextCommand();
@@ -137,4 +261,17 @@ describe("InteractiveMode command reports", () => {
 			expect(mode.shell.overlays.open()).toBe(change === "history");
 		},
 	);
+=======
+	it("closes an open native report sheet when the transcript is reset for another session", () => {
+		goNative();
+		streaming = false;
+		mode.handleContextCommand();
+		expect(mode.shell.overlays.open()).toBe(true);
+
+		mode.resetTranscript();
+
+		expect(mode.shell.overlays.open()).toBe(false);
+		expect(mode.shell.focused()).toBe(mode.composer.field);
+	});
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 });

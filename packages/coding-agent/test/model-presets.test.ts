@@ -482,6 +482,7 @@ describe("model presets", () => {
 		await later;
 		expect(laterAcquired).toBe(true);
 	});
+<<<<<<< HEAD
 
 	it.each([
 		{ carried: Effort.Max, targetDefault: Effort.Medium, expected: Effort.XHigh },
@@ -489,11 +490,27 @@ describe("model presets", () => {
 	])(
 		"setModel carries the current level ($carried) over the target's defaultLevel, clamped to its ladder",
 		async ({ carried, targetDefault, expected }) => {
+=======
+	describe("setModel against a per-model defaultLevel", () => {
+		function withDefaultLevel(model: Model, defaultLevel: Effort): Model {
+			return {
+				...model,
+				thinking: {
+					mode: "anthropic-adaptive",
+					efforts: [Effort.Low, Effort.Medium, Effort.High, Effort.XHigh],
+					defaultLevel,
+				},
+			};
+		}
+
+		it("carries the current level over the target's defaultLevel, clamped to its ladder", async () => {
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 			const session = createSession(
 				Settings.isolated({ defaultThinkingLevel: Effort.Medium }),
 				"anthropic/claude-opus-4-7",
 				Effort.Low,
 			);
+<<<<<<< HEAD
 			session.setThinkingLevel(carried);
 			const target: Model = {
 				...bundled(OPUS),
@@ -510,4 +527,23 @@ describe("model presets", () => {
 			expect(session.thinkingLevel).toBe(expected);
 		},
 	);
+=======
+			session.setThinkingLevel(Effort.Max);
+
+			await session.setModel(withDefaultLevel(bundled(OPUS), Effort.Medium));
+
+			// The target has no max: the nearest level is xhigh, not its medium default.
+			expect(session.thinkingLevel).toBe(Effort.XHigh);
+		});
+
+		it("adopts the target's defaultLevel when the session has no level to carry", async () => {
+			const session = createSession(Settings.isolated({ defaultThinkingLevel: Effort.Medium }), SONNET, Effort.Low);
+			session.setThinkingLevel(undefined);
+
+			await session.setModel(withDefaultLevel(bundled(OPUS), Effort.XHigh));
+
+			expect(session.thinkingLevel).toBe(Effort.XHigh);
+		});
+	});
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 });
