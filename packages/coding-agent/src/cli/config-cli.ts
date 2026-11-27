@@ -143,7 +143,8 @@ async function handleList(json: boolean | undefined): Promise<void> {
 /**
  * The keys the `scope` layer sets, with the values as written: path-scoped arrays
  * (`enabledModels`, `disabledProviders`) keep their `{ path, … }` entries
- * unresolved, so a host can edit the layer's own value without dropping them.
+ * unresolved, so a host can edit the layer's own value without dropping them. Defaults, other
+ * layers and the environment are not consulted. Credentials are redacted as in `list`.
  */
 async function handleListLayer(scope: ConfigScope, json: boolean | undefined): Promise<void> {
 	const layer = scope === "project" ? settings.getProjectSettings() : settings.getGlobalSettings();
