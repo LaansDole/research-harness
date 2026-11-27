@@ -145,6 +145,18 @@ describe("getTestTempDir", () => {
 });
 
 describe("resolveEquivalentPath", () => {
+	it("falls back to the lexical project path when realpath fails", () => {
+		const inputPath = path.resolve("/sessions/link-project");
+		const realpathSpy = spyOn(fs, "realpathSync").mockImplementation((() => {
+			const error = new Error("ENOENT: no such file or directory, realpath");
+			(error as NodeJS.ErrnoException).code = "ENOENT";
+			throw error;
+		}) as unknown as typeof fs.realpathSync);
+
+		expect(resolveEquivalentPath(inputPath)).toBe(inputPath);
+		expect(realpathSpy).toHaveBeenCalledWith(inputPath);
+	});
+
 	it("resolves a missing path through its deepest existing ancestor only when asked", () => {
 		const temp = fs.mkdtempSync(path.join(os.tmpdir(), "omp-through-missing-"));
 		try {

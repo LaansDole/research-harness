@@ -653,6 +653,7 @@ describe("LSP diagnostics freshness", () => {
  * with the budget shrunk so the bound is observable in milliseconds.
  */
 describe("diagnostics pipeline wall-clock budget", () => {
+<<<<<<< HEAD
 	/** Diagnostics from linter `name` (unique: getLinterClient caches by `serverName:cwd`) under `budgetMs`. */
 	function lintWith(name: string, lint: LinterClient["lint"], budgetMs: number) {
 		const config: ServerConfig = {
@@ -677,11 +678,38 @@ describe("diagnostics pipeline wall-clock budget", () => {
 		expect(await lintWith("hung-linter", () => Promise.withResolvers<Diagnostic[]>().promise, 50)).toBeUndefined();
 		// Bounded by the budget, not any multi-second default; generous ceiling for slow CI machines.
 		expect(Date.now() - started).toBeLessThan(5_000);
+=======
+	const FILE = "/tmp/omp-lsp-pipeline-budget/target.py";
+	const CWD = "/tmp/omp-lsp-pipeline-budget";
+
+	it("a linter that never settles cannot hang getDiagnosticsForFile", async () => {
+		const client: LinterClient = {
+			format: async (_filePath, content) => content,
+			lint: () => Promise.withResolvers<Diagnostic[]>().promise,
+		};
+		const config: ServerConfig = {
+			command: "hung-linter",
+			fileTypes: [".py"],
+			rootMarkers: [],
+			createClient: () => client,
+		};
+		const started = Date.now();
+		// Unique server name: getLinterClient caches by `serverName:cwd`.
+		const result = await getDiagnosticsForFile(FILE, CWD, [["hung-linter", config]], { pipelineBudgetMs: 50 });
+		const elapsed = Date.now() - started;
+
+		// The hung server is skipped, so no server produced results.
+		expect(result).toBeUndefined();
+		// Bounded promptly by the budget, not by any multi-second default.
+		// Generous ceiling to stay robust on slow CI machines.
+		expect(elapsed).toBeLessThan(5_000);
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 	});
 
 	it("passes the pipeline deadline to cancellable linter work", async () => {
 		let aborted = false;
 		const pending = Promise.withResolvers<Diagnostic[]>();
+<<<<<<< HEAD
 		const lint: LinterClient["lint"] = (_filePath, signal) => {
 			signal?.addEventListener(
 				"abort",
@@ -694,11 +722,60 @@ describe("diagnostics pipeline wall-clock budget", () => {
 			return pending.promise;
 		};
 		expect(await lintWith("cancellable-linter", lint, 50)).toBeUndefined();
+=======
+		const client: LinterClient = {
+			format: async (_filePath, content) => content,
+			lint: (_filePath, signal) => {
+				signal?.addEventListener(
+					"abort",
+					() => {
+						aborted = true;
+						pending.reject(signal.reason);
+					},
+					{ once: true },
+				);
+				return pending.promise;
+			},
+		};
+		const config: ServerConfig = {
+			command: "cancellable-linter",
+			fileTypes: [".py"],
+			rootMarkers: [],
+			createClient: () => client,
+		};
+
+		const result = await getDiagnosticsForFile(FILE, CWD, [["cancellable-linter", config]], {
+			pipelineBudgetMs: 50,
+		});
+
+		expect(result).toBeUndefined();
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 		expect(aborted).toBe(true);
 	});
 
 	it("a healthy linter still reports normally under the same budget", async () => {
+<<<<<<< HEAD
 		const result = await lintWith("healthy-linter", async () => [], 5_000);
 		expect(result).toMatchObject({ server: "healthy-linter", summary: "OK", errored: false });
+=======
+		const client: LinterClient = {
+			format: async (_filePath, content) => content,
+			lint: async () => [],
+		};
+		const config: ServerConfig = {
+			command: "healthy-linter",
+			fileTypes: [".py"],
+			rootMarkers: [],
+			createClient: () => client,
+		};
+		const result = await getDiagnosticsForFile(FILE, CWD, [["healthy-linter", config]], {
+			pipelineBudgetMs: 5_000,
+		});
+
+		expect(result).toBeDefined();
+		expect(result?.server).toBe("healthy-linter");
+		expect(result?.summary).toBe("OK");
+		expect(result?.errored).toBe(false);
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 	});
 });

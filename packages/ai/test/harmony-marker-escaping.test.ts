@@ -159,4 +159,13 @@ describe("Harmony control-token escaping at the request boundary", () => {
 		});
 		expect(responsesWire(claude, [foreign, result])).toContain(MARKER);
 	});
+
+	it("uses resolved gpt-oss identity for deployment/catalog aliases", () => {
+		// The catalog id carries lineage while requestModelId is an opaque Azure deployment name.
+		const model = responsesModel("azure", "gpt-oss-120b", {
+			requestModelId: "my-azure-deployment",
+			baseUrl: "https://example.openai.azure.com",
+		});
+		expectEscaped(responsesWire(model, [{ role: "user", timestamp: 0, content: `please ${MARKER} marker` }]));
+	});
 });

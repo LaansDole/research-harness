@@ -32,6 +32,23 @@ import {
 import { AgentStorage } from "@oh-my-pi/pi-coding-agent/session/agent-storage";
 import type { AgentSession } from "@oh-my-pi/pi-coding-agent/session/agent-session";
 import type { AuthStorage } from "@oh-my-pi/pi-coding-agent/session/auth-storage";
+<<<<<<< HEAD
+=======
+import { SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manager";
+import {
+	getRetryFallbackRole,
+	installRetryFallbackRole,
+	type RetryFallbackRole,
+} from "@oh-my-pi/pi-coding-agent/session/retry-fallback-chains";
+import { getRestorableSessionModels } from "@oh-my-pi/pi-coding-agent/session/session-context";
+import { EPHEMERAL_MODEL_CHANGE_ROLE } from "@oh-my-pi/pi-coding-agent/session/session-entries";
+import { TurnRecovery, type TurnRecoveryHost } from "@oh-my-pi/pi-coding-agent/session/turn-recovery";
+import type { AgentDefinition } from "@oh-my-pi/pi-coding-agent/task/types";
+import { removeSyncWithRetries, Snowflake } from "@oh-my-pi/pi-utils";
+import { YAML } from "bun";
+import { createInMemoryAuthStorage } from "./helpers/agent-session-setup";
+
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 import {
 	cfgCompactionModelThresholds,
 	cfgCompactionModelThresholdsEnabled,
@@ -44,6 +61,7 @@ import { getRestorableSessionModels } from "@oh-my-pi/pi-coding-agent/session/se
 import { EPHEMERAL_MODEL_CHANGE_ROLE } from "@oh-my-pi/pi-coding-agent/session/session-entries";
 import { SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manager";
 import { cfgRetryFallbackChains } from "@oh-my-pi/pi-coding-agent/session/settings";
+<<<<<<< HEAD
 import { TurnRecovery, type TurnRecoveryHost } from "@oh-my-pi/pi-coding-agent/session/turn-recovery";
 import { getBundledAgent } from "@oh-my-pi/pi-coding-agent/task/agents";
 import * as discoveryModule from "@oh-my-pi/pi-coding-agent/task/discovery";
@@ -129,6 +147,9 @@ const usage = (state: UsageState, credentialId = 1) => ({
 });
 const usageSettings = (policy: string, task?: string) =>
 	withRoles(task ? { task } : {}, { "retry.usageAwareFallback": true, "retry.usageReservePolicy": policy });
+=======
+import { cfgDisabledProviders, cfgEnabledModels } from "@oh-my-pi/pi-coding-agent/config/model-settings";
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 
 describe("createAgentSession deferred model pattern resolution", () => {
 	let tempDir: string;
@@ -1435,8 +1456,153 @@ describe("createAgentSession deferred model pattern resolution", () => {
 			settings,
 			workspaceTree: { rootPath: cwd, rendered: ".\n", truncated: false, totalLines: 1, agentsMdFiles: [] },
 		});
+<<<<<<< HEAD
 		expect(session.model).toBeUndefined();
 		expect(modelFallbackMessage).toBeDefined();
+=======
+
+		try {
+			expect(session.model?.provider).toBe("anthropic");
+			expect(session.model?.id).toBe(providerDefault.id);
+			expect(session.model?.id).not.toBe(catalogFirst.id);
+		} finally {
+			await session.dispose();
+		}
+	});
+
+	test("resolves the default thinking level against the startup fallback model", async () => {
+		// Regression: with no configured model, the provider-default fallback kept
+		// the settings default thinking level (`high`) unresolved, so a reasoning
+		// model without an effort ladder failed its first turn with
+		// "Thinking effort high is not supported by devin/swe-1-6".
+		const fallbackModel = getBundledModel("devin", "swe-1-6");
+		if (!fallbackModel?.reasoning || fallbackModel.thinking) {
+			throw new Error("Expected bundled devin/swe-1-6 as a reasoning model without an effort ladder");
+		}
+
+		const authStorage = createInMemoryAuthStorage();
+		authStoragesToClose.push(authStorage);
+		authStorage.keys.setRuntime("devin", "test-key");
+		const modelRegistry = new ModelRegistry(authStorage, path.join(tempDir, "models.yml"));
+
+		const { session } = await createAgentSession({
+			cwd: tempDir,
+			agentDir: tempDir,
+			authStorage,
+			modelRegistry,
+			settings: Settings.isolated({ enabledModels: ["devin/swe-1-6"], defaultThinkingLevel: Effort.High }),
+			sessionManager: SessionManager.inMemory(),
+			disableExtensionDiscovery: true,
+			skills: [],
+			contextFiles: [],
+			promptTemplates: [],
+			slashCommands: [],
+			enableMCP: false,
+			enableLsp: false,
+			skipPythonPreflight: true,
+			rules: [],
+			preloadedCustomToolPaths: [],
+			toolNames: ["read"],
+		});
+
+		try {
+			expect(session.model?.provider).toBe("devin");
+			expect(session.model?.id).toBe("swe-1-6");
+			expect(session.thinkingLevel).toBeUndefined();
+		} finally {
+			await session.dispose();
+		}
+	});
+
+	test("keeps the default-model fallback inside path-scoped enabledModels", async () => {
+		const agentDir = path.join(tempDir, "agent");
+		const privatePath = path.join(tempDir, "private");
+		const cwd = path.join(privatePath, "sub");
+		fs.mkdirSync(agentDir, { recursive: true });
+		fs.mkdirSync(cwd, { recursive: true });
+		await Bun.write(
+			path.join(agentDir, "config.yml"),
+			YAML.stringify({
+				enabledModels: [{ path: privatePath, models: ["openai-codex"] }],
+				disabledProviders: [{ path: privatePath, providers: ["github-copilot"] }],
+				modelRoles: { default: "github-copilot/gpt-5.5" },
+			}),
+		);
+
+		const settings = await Settings.init({ cwd, agentDir });
+		// Sanity-check the path-scoped values resolved correctly for this cwd.
+		expect(cfgEnabledModels.get(settings)).toEqual(["openai-codex"]);
+		expect(cfgDisabledProviders.get(settings)).toEqual(["github-copilot"]);
+
+		const authStorage = createInMemoryAuthStorage();
+		authStoragesToClose.push(authStorage);
+		// Only anthropic has credentials. Per `enabledModels` the path allows
+		// only openai-codex, so no anthropic model should be selected.
+		authStorage.keys.setRuntime("anthropic", "test-anthropic-key");
+		const modelRegistry = new ModelRegistry(authStorage, path.join(tempDir, "models.yml"));
+
+		const { session, modelFallbackMessage } = await createAgentSession({
+			cwd,
+			agentDir,
+			authStorage,
+			modelRegistry,
+			settings,
+			sessionManager: SessionManager.inMemory(),
+			disableExtensionDiscovery: true,
+			skills: [],
+			contextFiles: [],
+			promptTemplates: [],
+			workspaceTree: { rootPath: cwd, rendered: ".\n", truncated: false, totalLines: 1, agentsMdFiles: [] },
+			slashCommands: [],
+			enableMCP: false,
+			enableLsp: false,
+		});
+
+		try {
+			expect(session.model?.provider).not.toBe("anthropic");
+			expect(session.model?.provider).not.toBe("github-copilot");
+			// No openai-codex creds set → nothing in the allow-list is
+			// usable. Expect no model and a fallback message.
+			expect(session.model).toBeUndefined();
+			expect(modelFallbackMessage).toBeDefined();
+		} finally {
+			await session.dispose();
+		}
+	});
+
+	test("caps premium Codex context before a new session starts", async () => {
+		const authStorage = createInMemoryAuthStorage();
+		authStoragesToClose.push(authStorage);
+		authStorage.keys.setRuntime("openai-codex", "codex-oauth-token");
+
+		const { session } = await createAgentSession({
+			cwd: tempDir,
+			agentDir: tempDir,
+			authStorage,
+			settings: Settings.isolated({ extendedContext: false }),
+			sessionManager: SessionManager.inMemory(),
+			disableExtensionDiscovery: true,
+			skills: [],
+			contextFiles: [],
+			promptTemplates: [],
+			slashCommands: [],
+			enableMCP: false,
+			enableLsp: false,
+			skipPythonPreflight: true,
+			rules: [],
+			preloadedCustomToolPaths: [],
+			toolNames: ["read"],
+			modelPattern: "openai-codex/gpt-5.6-sol",
+		});
+
+		try {
+			expect(session.model?.provider).toBe("openai-codex");
+			expect(session.model?.id).toBe("gpt-5.6-sol");
+			expect(session.model?.contextWindow).toBe(272_000);
+		} finally {
+			await session.dispose();
+		}
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 	});
 
 	test("a subagent with its own compaction override does not inherit a model's compaction-point opt-in", async () => {

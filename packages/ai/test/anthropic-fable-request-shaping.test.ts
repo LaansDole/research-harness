@@ -5,6 +5,7 @@ import { streamAnthropic } from "@oh-my-pi/pi-ai/providers/anthropic";
 import { simplePayload } from "./helpers/uai4";
 import type { AnthropicCompat, AssistantMessage, Context, Model, ModelSpec } from "@oh-my-pi/pi-ai/types";
 import { Effort } from "@oh-my-pi/pi-catalog/effort";
+import { mapEffortToAnthropicAdaptiveEffort } from "@oh-my-pi/pi-catalog/model-thinking";
 
 const adaptiveThinking = {
 	mode: "anthropic-adaptive",
@@ -291,6 +292,13 @@ describe("Anthropic forced tool_choice", () => {
 });
 
 describe("Anthropic adaptive minimal effort clamp", () => {
+	it("clamps minimal to low in the adaptive effort mapper", () => {
+		const model = customAdaptiveModel();
+		expect(mapEffortToAnthropicAdaptiveEffort(model, Effort.Minimal)).toBe("low");
+		// Higher tiers pass through unchanged.
+		expect(mapEffortToAnthropicAdaptiveEffort(model, Effort.Medium)).toBe("medium");
+	});
+
 	it("never serializes output_config.effort=minimal", async () => {
 		const payload = await capturePayload(customAdaptiveModel(), {
 			thinkingEnabled: true,

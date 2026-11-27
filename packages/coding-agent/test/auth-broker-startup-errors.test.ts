@@ -1,9 +1,25 @@
 /**
+<<<<<<< HEAD
  * A configured-but-unreachable auth broker stays fatal (it replaces the local credential store), but startup must
  * surface recovery guidance and a clean `process.exit(1)`, not a raw uncaught `AuthBrokerError`.
  */
 import { afterEach, describe, expect, it, vi } from "bun:test";
 import { AuthBrokerError, MissingApiKeyError } from "@oh-my-pi/pi-ai/error";
+=======
+ * A configured-but-unreachable auth broker must not crash startup with a raw
+ * uncaught `AuthBrokerError` stack trace. Startup auth discovery is wrapped so
+ * the failure surfaces as an actionable stderr message and a clean
+ * `process.exit(1)`, mirroring the other startup error paths (session
+ * resolution, model resolution, export).
+ *
+ * The broker deliberately replaces the local credential store when configured,
+ * so an unreachable broker stays fatal — the contract is the recovery guidance,
+ * not a silent fallback to local credentials.
+ */
+import { afterEach, describe, expect, it, vi } from "bun:test";
+import { AuthBrokerError } from "@oh-my-pi/pi-ai/auth-broker";
+import { MissingApiKeyError } from "@oh-my-pi/pi-ai/error";
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 import { parseArgs } from "@oh-my-pi/pi-coding-agent/cli/args";
 import { clearOmpExtensionCliRoots } from "@oh-my-pi/pi-coding-agent/discovery/omp-extension-roots";
 import { runRootCommand } from "@oh-my-pi/pi-coding-agent/main";
@@ -18,6 +34,7 @@ class ProcessExitSignal extends Error {
 }
 
 // `runRootCommand` registers the CLI's extension roots (`--no-extensions` → explicit-only) process-wide.
+<<<<<<< HEAD
 afterEach(() => clearOmpExtensionCliRoots());
 
 describe("describeAuthBrokerStartupError", () => {
@@ -25,14 +42,54 @@ describe("describeAuthBrokerStartupError", () => {
 		const message = await describeAuthBrokerStartupError(
 			new AuthBrokerError("Auth broker request failed after 2 attempt(s)"),
 		);
+=======
+afterEach(() => {
+	clearOmpExtensionCliRoots();
+});
+
+describe("describeAuthBrokerStartupError", () => {
+	it("turns a broker connection failure into recovery guidance", async () => {
+		const message = await describeAuthBrokerStartupError(
+			new AuthBrokerError("Auth broker request failed after 2 attempt(s)"),
+		);
+		expect(message).not.toBeNull();
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 		expect(message).toContain("Auth broker request failed after 2 attempt(s)");
 		// Both recovery routes: start it, or disable it.
 		expect(message).toContain("omp auth-broker serve");
 		expect(message).toContain("omp config reset auth.broker.url");
 		expect(message).toContain("OMP_AUTH_BROKER_URL");
+<<<<<<< HEAD
 		// A missing-token message passes through unchanged; unrelated errors return null so the caller rethrows.
 		const err = new MissingApiKeyError(undefined, "OMP_AUTH_BROKER_URL is set but no bearer token is available.");
 		expect(await describeAuthBrokerStartupError(err)).toBe(err.message);
+=======
+	});
+
+	it("names the configured broker URL when it can be resolved", async () => {
+		const prevUrl = process.env.OMP_AUTH_BROKER_URL;
+		const prevToken = process.env.OMP_AUTH_BROKER_TOKEN;
+		process.env.OMP_AUTH_BROKER_URL = "http://127.0.0.1:8765";
+		process.env.OMP_AUTH_BROKER_TOKEN = "test-token";
+		try {
+			const message = await describeAuthBrokerStartupError(new AuthBrokerError("connection refused"));
+			expect(message).toContain("http://127.0.0.1:8765");
+		} finally {
+			if (prevUrl === undefined) delete process.env.OMP_AUTH_BROKER_URL;
+			else process.env.OMP_AUTH_BROKER_URL = prevUrl;
+			if (prevToken === undefined) delete process.env.OMP_AUTH_BROKER_TOKEN;
+			else process.env.OMP_AUTH_BROKER_TOKEN = prevToken;
+		}
+	});
+
+	it("passes through a missing-token message unchanged", async () => {
+		const err = new MissingApiKeyError(undefined, "OMP_AUTH_BROKER_URL is set but no bearer token is available.");
+		expect(await describeAuthBrokerStartupError(err)).toBe(err.message);
+	});
+
+	it("returns null for unrelated errors so the caller rethrows them", async () => {
+		expect(await describeAuthBrokerStartupError(new Error("boom"))).toBeNull();
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 		expect(await describeAuthBrokerStartupError(new TypeError("nope"))).toBeNull();
 	});
 });

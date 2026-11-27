@@ -2245,5 +2245,42 @@ describe("ModelRegistry", () => {
 			for (const row of rows) expect(new URL(row.baseUrl).host).toBe("api.anthropic.com");
 			expect(registry.getError()?.message).toContain("model claude-gateway-only");
 		});
+
+		test("a gateway model id with an @upstream prefix keeps its full wire id at every effort", () => {
+			const modelsPath = path.join(tempDir, "models.yml");
+			fs.writeFileSync(
+				modelsPath,
+				`providers:
+  gateway:
+    baseUrl: https://gateway.example.com/v1
+    api: openai-completions
+    apiKey: test
+    authHeader: true
+    headers:
+      x-portkey-api-key: test
+    models:
+      - id: "@modal/GLM-5-2-FP8"
+        name: glm-5p2 (modal)
+        reasoning: true
+        input: [text]
+        contextWindow: 1048576
+        maxTokens: 131072
+        compat:
+          thinkingFormat: openai
+          supportsReasoningEffort: true
+          reasoningEffortMap:
+            minimal: none
+            low: low
+            medium: medium
+            high: high
+            xhigh: max
+`,
+			);
+			const registry = new ModelRegistry(authStorage, modelsPath);
+			const model = registry.find("gateway", "@modal/GLM-5-2-FP8");
+			expect(model).toBeDefined();
+			expect(resolveWireModelId(model!, Effort.High)).toBe("@modal/GLM-5-2-FP8");
+			expect(resolveWireModelId(model!, undefined)).toBe("@modal/GLM-5-2-FP8");
+		});
 	});
 });

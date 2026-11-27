@@ -6,8 +6,11 @@ import { useTempDirs } from "./helpers/tnatives1";
 const tempDir = useTempDirs();
 
 const stamped = (version: string) => `PI_NATIVES_VERSION_STAMP:${version}`.padEnd(64, "\0");
-const reporting = (version: string | null) => ({ __piNativesBuildVersion: () => version, grep: () => {} });
 const ctxFor = (packageVersion: string) => ({ isWorkspaceLoad: false, packageVersion });
+
+function reporting(version: string | null) {
+	return { __piNativesBuildVersion: () => version, grep: () => {} };
+}
 
 class LegacyDesktopSession {
 	capture() {}

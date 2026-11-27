@@ -1,4 +1,9 @@
+<<<<<<< HEAD
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+=======
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "bun:test";
+import assert from "node:assert/strict";
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import * as url from "node:url";
@@ -6,6 +11,10 @@ import {
 	__collectLegacyPiExtensionSourcesForTests,
 	__rewriteLegacyExtensionSourceForTests,
 	ensureGraphCommonJsRequireRegistered,
+<<<<<<< HEAD
+=======
+	loadLegacyPiModule,
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 } from "@oh-my-pi/pi-coding-agent/extensibility/plugins/legacy-pi-compat";
 import { dep, extEntry, loadLegacy, mainDep, pkgJson, rewrite, src, useFixtureDirs } from "../helpers/tcodingagen27";
 
@@ -881,30 +890,67 @@ describe("legacy-pi in-place module loading (issue #1674)", () => {
 	});
 });
 
+<<<<<<< HEAD
 // Shared key through which every shim instance hands graph-owned CommonJS modules to the populated graph.
+=======
+// The global key the host bundle and every re-instantiated shim copy share to
+// hand graph-owned CommonJS modules to whichever instance owns the populated
+// graph state.
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 const COMMONJS_REQUIRE_GLOBAL = "__ompLegacyPiRequireGraphModule";
 
 describe("legacy-pi CommonJS graph bridge registration is first-wins", () => {
 	let original: unknown;
+<<<<<<< HEAD
 	beforeEach(() => {
 		original = Reflect.get(globalThis, COMMONJS_REQUIRE_GLOBAL);
 	});
+=======
+
+	beforeEach(() => {
+		original = Reflect.get(globalThis, COMMONJS_REQUIRE_GLOBAL);
+	});
+
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 	afterEach(() => {
 		Reflect.set(globalThis, COMMONJS_REQUIRE_GLOBAL, original);
 	});
 
+<<<<<<< HEAD
 	// Source-link installs evaluate a second legacy-pi-compat instance whose registration must not
 	// clobber the host's populated bridge ("Missing graph-owned CommonJS definition").
 	it("does not overwrite an existing bridge registration", () => {
 		const hostBridge = (specifier: string): unknown => `host:${specifier}`;
 		Reflect.set(globalThis, COMMONJS_REQUIRE_GLOBAL, hostBridge);
 		ensureGraphCommonJsRequireRegistered();
+=======
+	// On source-link installs the pi-coding-agent root shim is served from src/,
+	// so an extension import evaluates a SECOND instance of legacy-pi-compat with
+	// empty graph state. Its module-level registration must not clobber the host
+	// bundle's populated bridge — a regression to an unconditional `Reflect.set`
+	// broke transitive CommonJS resolution ("Missing graph-owned CommonJS
+	// definition"). `ensureGraphCommonJsRequireRegistered` is exactly the
+	// module-level registration a second instance runs.
+	it("does not overwrite an existing bridge registration", () => {
+		const hostBridge = (specifier: string): unknown => `host:${specifier}`;
+		Reflect.set(globalThis, COMMONJS_REQUIRE_GLOBAL, hostBridge);
+
+		// Re-running the registration (as a second instance would) is a no-op.
+		ensureGraphCommonJsRequireRegistered();
+
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 		expect(Reflect.get(globalThis, COMMONJS_REQUIRE_GLOBAL)).toBe(hostBridge);
 	});
 
 	it("registers a bridge when none is present yet", () => {
 		Reflect.deleteProperty(globalThis, COMMONJS_REQUIRE_GLOBAL);
+<<<<<<< HEAD
 		ensureGraphCommonJsRequireRegistered();
+=======
+
+		ensureGraphCommonJsRequireRegistered();
+
+>>>>>>> 22537393ca (test: redistributed issue-numbered tests into topical test files)
 		expect(typeof Reflect.get(globalThis, COMMONJS_REQUIRE_GLOBAL)).toBe("function");
 	});
 });
