@@ -7,6 +7,17 @@
 - Added Muse Ember 1.1 to Muse Code and corrected its Meta Model API limits, image input, and pricing ([#22576](https://github.com/can1357/oh-my-pi/pull/22576) by [@iliaal](https://github.com/iliaal))
 
 ## [19.5.1] - 2026-12-11
+### Changed
+
+- Seeded models now remain available even when their provider applies model exclusions.
+- Replaced the local `parakeet-tdt-0.6b-v3` dictation seed with `fluid-speech-pro`, now the default dictation model, and added `parakeet-tdt-0.6b-v2` (English).
+- Devin models now expose their fast lane through `/fast` instead of listing separate `-fast` model entries.
+
+### Fixed
+
+- Fixed QwenCloud Token Plan (`alibaba-token-plan`) DeepSeek V4.1 Flash models (`deepseek-v4.1-flash`, `deepseek-v4.1-flash-1017`) dropping attached images as text-only; they now accept image input ([#20773](https://github.com/can1357/oh-my-pi/issues/20773))
+- Fixed Antigravity model display and pricing: models now appear as included with the Google AI plan, can serve as the cheapest configured vision fallback, and report zero cost in OTLP telemetry.
+- Fixed `google-vertex` Claude Fable 5.1+ requests failing their first attempt with 400 `thinking.adaptive.block_binding: Extra inputs are not permitted` ([#20765](https://github.com/can1357/oh-my-pi/issues/20765))
 
 ### Added
 
