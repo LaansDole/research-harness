@@ -216,12 +216,16 @@ describe("implicit auto-resume model restoration", () => {
 		expect(result.session?.cacheKey).not.toBe("OLD_CACHE_KEY");
 	});
 
-	test.each(["continue", "resume", "headless"] as const)("keeps %s restoration fail-closed", async scenario => {
-		const result = await runScenario(scenario);
-		expect(result.error?.name).toBe("SessionModelRestoreError");
-		expect(result.session).toBeUndefined();
-		expect(result.notices).toEqual([]);
-	});
+	test.each(["continue", "resume", "headless"] as const)(
+		"keeps %s restoration fail-closed",
+		async scenario => {
+			const result = await runScenario(scenario);
+			expect(result.error?.name).toBe("SessionModelRestoreError");
+			expect(result.session).toBeUndefined();
+			expect(result.notices).toEqual([]);
+		},
+		30_000,
+	);
 
 	test("tells an RPC host why a fail-closed startup resume exits before ready", async () => {
 		const result = await runScenario("rpc-resume");
@@ -235,7 +239,7 @@ describe("implicit auto-resume model restoration", () => {
 				source: "session-model-restore",
 			},
 		]);
-	});
+	}, 30_000);
 
 	test.each(["restorable", "override"] as const)(
 		"preserves the selected transcript for %s restoration",

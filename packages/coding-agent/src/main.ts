@@ -258,7 +258,14 @@ export function writeStartupNotice(parsedArgs: Pick<Args, "mode">, text: string)
 	(parsedArgs.mode === "json" ? process.stderr : process.stdout).write(text);
 }
 
+<<<<<<< HEAD
 /** An RPC startup failing closed on a saved model exits before `ready`: deliver the reason as a stdout `notice`. */
+=======
+/**
+ * An RPC startup that fails closed on a saved model exits before `ready`; without a
+ * frame the host could only read stderr. Delivers the reason as a stdout `notice`.
+ */
+>>>>>>> 541b6ebf65 (fix(coding-agent): reported rpc startup model restore failure as notice)
 async function writeRpcModelRestoreNotice(message: string): Promise<void> {
 	const frame: NoticeEvent = { type: "notice", level: "error", message, source: "session-model-restore" };
 	const { promise, resolve } = Promise.withResolvers<void>();
@@ -2314,6 +2321,7 @@ export async function runRootCommand(
 			];
 		}
 
+<<<<<<< HEAD
 		const eventBus = new EventBus();
 		const subagentEventBus = new EventBus();
 		// Interactive launches bind startup-safe extensions after the composer accepts input, unless argv may
@@ -2327,6 +2335,78 @@ export async function runRootCommand(
 			? { ...(await loadTrustedSessionExtensions(sessionOptions, cwd, eventBus)), deferredPaths: [] }
 			: await loadSessionExtensions(sessionOptions, cwd, settingsInstance, eventBus, {
 					deferStartupSafe: deferStartupSafeExtensions,
+=======
+			const showStartupSplash = shouldShowStartupSplash({
+				configured: cfgStartupShowSplash.get(settingsInstance),
+				isInteractive,
+				resuming: Boolean(parsedArgs.continue || parsedArgs.resume || parsedArgs.fork || foreignSource),
+				quiet: cfgStartupQuiet.get(settingsInstance),
+				timing: Boolean($env.PI_TIMING),
+				stdinIsTTY: process.stdin.isTTY,
+				stdoutIsTTY: process.stdout.isTTY,
+			});
+
+			// Read the changelog marker once, before the post-paint changelog step in
+			// `startDeferredStartupWork` advances it; the first-launch eval warning judges
+			// the marker as this launch found it. The probe may spawn a detached
+			// interpreter; abort it on process exit so Ctrl-C during startup cannot orphan
+			// a hung configured python.interpreter.
+			let lastChangelogVersion: string | undefined;
+			let pythonEvalWarningPromise: Promise<string | undefined> | undefined;
+			if (isInteractive) {
+				lastChangelogVersion = await readLastChangelogVersion();
+				const pythonEvalProbeAbort = new AbortController();
+				const unregisterPythonEvalProbe = postmortem.register(
+					"python-eval-startup-probe",
+					() => pythonEvalProbeAbort.abort(),
+					{ exitOnly: true },
+				);
+				pythonEvalWarningPromise = resolveFirstLaunchPythonEvalWarning({
+					args: parsedArgs,
+					lastChangelogVersion,
+					cwd: sessionOptions.cwd ?? getProjectDir(),
+					settings: settingsInstance,
+					signal: pythonEvalProbeAbort.signal,
+				}).finally(unregisterPythonEvalProbe);
+			}
+			// Resumed and imported sessions neither show nor advance the startup changelog.
+			const showsStartupChangelog =
+				isInteractive && !(parsedArgs.continue || parsedArgs.resume || isForeignSessionImport(parsedArgs));
+
+			const preloadProviderRegistrations =
+				isInteractive && autoResumed ? extensionsResult.runtime.pendingProviderRegistrations.slice() : [];
+			const startupContext = {
+				eventBus,
+				subagentEventBus,
+				preloadedExtensions: extensionsResult,
+				deferredExtensionPaths: extensionsResult.deferredPaths,
+				// Validation waits for background refresh and the first interactive frame.
+				deferRetryFallbackValidation: true,
+			};
+			let createdSession: CreateAgentSessionResult;
+			try {
+				createdSession = await createSession({ ...sessionOptions, ...startupContext });
+			} catch (error) {
+				if (!isInteractive || !autoResumed || !sessionManager || !(error instanceof sdk.SessionModelRestoreError)) {
+					if ((mode === "rpc" || mode === "rpc-ui") && error instanceof sdk.SessionModelRestoreError) {
+						await writeRpcModelRestoreNotice(error.message);
+					}
+					throw error;
+				}
+				await sessionManager.close();
+				sessionManager = undefined;
+				parsedArgs.continue = false;
+				// The failed SDK attempt consumed this queue; the fresh attempt clears
+				// source registrations again before applying it.
+				extensionsResult.runtime.pendingProviderRegistrations.unshift(...preloadProviderRegistrations);
+				const startupDeadline = sessionOptions.deadline;
+				sessionOptions = await buildStartupSessionOptions(undefined);
+				sessionOptions.deadline = startupDeadline;
+				createdSession = await createSession({ ...sessionOptions, ...startupContext });
+				notifs.push({
+					kind: "warn",
+					message: `Auto resume skipped: ${sanitizeDisplayWarnings([error.message])[0]}. Started a new session without the saved history.`,
+>>>>>>> 541b6ebf65 (fix(coding-agent): reported rpc startup model restore failure as notice)
 				});
 		const extensionFlagSink: ExtensionFlagSink = {
 			getFlags: () => aggregateExtensionFlags(extensionsResult.extensions),
