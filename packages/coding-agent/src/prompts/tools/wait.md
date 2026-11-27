@@ -5,12 +5,19 @@ Nothing you started running and no answer owed? Returns at once; so does a wait 
 - NEVER wait for another agent's progress or for messages nobody owes you.
 - Agent you wait on is waiting on you? Answer it first.
 - Result in, other jobs still running? SHOULD act on it before waiting again.
+<<<<<<< HEAD
 - Local job? `wait` watches it, including `cmd &`. NEVER start a `pgrep`, `kill -0` or `sleep; check` poll.
 - An elapsed wait shows only new complete output lines: `<tail src="…" offset=N>` starts at source line N. `read` the source for skipped lines; no `sleep; tail` check.
 - Need a specific external PID to exit? Run `pidwait -p PID` once with a finite timeout. For remote state use its blocking watcher (e.g. `gh run watch`); only if none exists, use one bounded remote check in bash. NEVER ask the user to check back later.
 {% if endTurn %}
 - Nothing left but an expected result or reply? End your turn; its arrival wakes you. Need the result before you can answer? Use `wait`.
 {% elif untilNews %}
+=======
+- Waiting on something no job of yours reports (a CI run, a deploy, a set time)? Start one async `bash` watcher with `timeout: 0` that exits once it holds (`until <check>; do sleep 60; done`), then {{#if endTurn}}end your turn: its finish starts your next one{{else}}call `wait`: its finish ends the wait{{/if}}. NEVER ask the user to check back later instead.
+{{#if endTurn}}
+- Nothing left but waiting on your own jobs/services or an owed reply? End your turn instead: each of their results and messages starts your next turn.
+{{else if untilNews}}
+>>>>>>> 5353c5007d (fix(coding-agent): named a watcher job for waits on outside conditions)
 - A wait on your own jobs/services returns only once one finishes or a message arrives.
 - A wait for a reply returned with nothing new and nothing else is left? Call `wait` right away with no other tool call.
 {% elif ladder %}
