@@ -150,7 +150,7 @@ export async function discoverAgents(
 	const agentDir = getAgentDir();
 	const cache = createAgentFileCache(isBunTestRuntime() ? undefined : getTaskAgentsCachePath(agentDir));
 
-	const project = findAllNearestProjectConfigDirs("agents", resolvedCwd)[0];
+	const project = findAllNearestProjectConfigDirs("agents", resolvedCwd).find(entry => entry.source === ".omp");
 	const nativeDirs: AgentDirectory[] = [];
 	if (project) nativeDirs.push({ dir: project.path, source: "project" });
 	nativeDirs.push({ dir: path.resolve(agentDir, "agents"), source: "user" });

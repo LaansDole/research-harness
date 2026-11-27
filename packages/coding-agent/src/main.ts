@@ -820,7 +820,9 @@ async function runInteractiveMode(
 				autoStartCollab: joinLink === undefined,
 				startupBackgroundWork: startDeferredStartupWork && (() => startDeferredStartupWork(mode)),
 				// Setup scenes, the startup worktree question and the foreign-config offer wait on
-				// the user before any prompt runs, so they keep the boot `idle`.
+				// the user before any prompt runs, so they keep the boot `idle`. The worktree check
+				// runs before its async git check, so a folder where the question never shows also
+				// keeps `idle`.
 				startupRun:
 					setupScenes.length === 0 &&
 					foreignConfigTools.length === 0 &&
