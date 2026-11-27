@@ -65,9 +65,13 @@ import { listenForPerfWindows } from "./perf/thread-listener";
 import { prepareAcpTerminalAuthArgs } from "./modes/acp/terminal-auth";
 import { stopPendingStartupComposer } from "./modes/startup-frame";
 import { startParentWatchdog } from "./subprocess/parent-watchdog";
+<<<<<<< HEAD
 import type * as SessionLeaseClient from "./session/lease-client";
 import type * as WorkerClient from "./subprocess/worker-client";
 import { captureProgramResumeToken, getProgramResumeToken } from "./utils/program-resume-token";
+=======
+import { captureProgramResumeToken } from "./utils/program-resume";
+>>>>>>> 19d5b6f9df (feat(coding-agent): added osc 7577 program resume reporting)
 
 // Capture OSC7577_TOKEN into memory and remove it from process.env before any
 // subprocess, worker, or tool can inherit it.

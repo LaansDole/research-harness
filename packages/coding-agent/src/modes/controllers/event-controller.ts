@@ -1952,6 +1952,10 @@ export class EventController {
 			this.#syncTerminalProgress();
 		}
 		this.ctx.ensureWorkingRow();
+<<<<<<< HEAD
+=======
+		setRunStatus({ state: "working" });
+>>>>>>> 19d5b6f9df (feat(coding-agent): added osc 7577 program resume reporting)
 		reportProgramResume();
 	}
 

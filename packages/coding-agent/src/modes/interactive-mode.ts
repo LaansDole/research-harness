@@ -33,7 +33,6 @@ import {
 	errorMessage,
 	formatDuration,
 	formatNumber,
-	getActiveProfile,
 	getProjectDir,
 	isEnoent,
 	logger,
@@ -44,7 +43,10 @@ import {
 } from "@oh-my-pi/pi-utils";
 import chalk from "@oh-my-pi/pi-utils/chalk";
 
+<<<<<<< HEAD
 import { requestSupervisedRestart } from "../cli/restart-supervisor";
+=======
+>>>>>>> 19d5b6f9df (feat(coding-agent): added osc 7577 program resume reporting)
 import type { CollabGuestLink } from "../collab/guest";
 import { CollabController } from "../collab/controller";
 import type { CollabHost } from "../collab/host";
@@ -212,10 +214,17 @@ import {
 	buildResumeArgv,
 	clearProgramResume,
 	disposeProgramResume,
+<<<<<<< HEAD
 	initProgramResume,
 	reportProgramResume,
 } from "../utils/program-resume";
 import { getProgramResumeToken, OSC_7577_TOKEN_ENV } from "../utils/program-resume-token";
+=======
+	getProgramResumeToken,
+	initProgramResume,
+	OSC_7577_TOKEN_ENV,
+} from "../utils/program-resume";
+>>>>>>> 19d5b6f9df (feat(coding-agent): added osc 7577 program resume reporting)
 import {
 	disposeTerminalTitleState,
 	initTerminalTitleState,
@@ -6659,10 +6668,25 @@ export class InteractiveMode implements InteractiveModeContext {
 	}
 
 	/**
+<<<<<<< HEAD
 	 * Tear down as a process exit, then relaunch with the original argv, restoring this session when on disk.
 	 * The teardown cuts running turns off (main and subagents) instead of stopping them, so the relaunch goes on
 	 * with them through `--restore` exactly as after a crash.
 	 * POSIX replaces the process image; the Windows launcher waits for this runtime to exit before relaunching.
+=======
+	 * Tear down like {@link shutdown}, then relaunch the CLI with the original
+	 * launch argv (session-source flags and positional prompts stripped, see
+	 * {@link buildResumeArgv}), restoring this session (`--restore`) when it exists on
+	 * disk: subagents the teardown cut off mid-turn go on in the new process.
+	 *
+	 * Refuses to close the session if its working directory has been removed.
+	 *
+	 * On POSIX the relaunch is a true `execvp(3)` image replacement: same PID,
+	 * same terminal, no lingering parent. Postmortem cleanups and stdout are
+	 * flushed first because nothing in this process runs after a successful
+	 * exec. On Windows (no exec semantics) or on exec failure, falls back to
+	 * spawning the replacement and lingering only to forward its exit code.
+>>>>>>> 19d5b6f9df (feat(coding-agent): added osc 7577 program resume reporting)
 	 */
 	async restart(): Promise<void> {
 		if (this.#isShuttingDown) return;
@@ -6687,7 +6711,11 @@ export class InteractiveMode implements InteractiveModeContext {
 		}
 
 		const sessionFile = this.sessionManager.isSessionOnDisk() ? this.sessionManager.getSessionFile() : undefined;
+<<<<<<< HEAD
 		const cmd = buildResumeArgv(sessionFile, this.sessionManager.getCwd());
+=======
+		const cmd = buildResumeArgv(sessionFile);
+>>>>>>> 19d5b6f9df (feat(coding-agent): added osc 7577 program resume reporting)
 		const resumeToken = getProgramResumeToken();
 		await postmortem.cleanup();
 		await postmortem.drainStdout();
@@ -6751,12 +6779,21 @@ export class InteractiveMode implements InteractiveModeContext {
 		this.#closeAttempt = undefined;
 	}
 
+<<<<<<< HEAD
 	/**
 	 * Shared `shutdown()`/`restart()` teardown: dispose the session and hand the terminal back.
 	 * `reason` is the dispose reason; absent, running turns are stopped as by a quit.
 	 */
 	async #teardown(options?: { clearResume?: boolean; reason?: postmortem.Reason }): Promise<void> {
 		// A loop condition, auto-submit or goal continuation must not fire into a disposing session.
+=======
+	/** Shared `shutdown()`/`restart()` teardown: dispose the session and hand the terminal back. */
+	async #teardown(options?: { clearResume?: boolean }): Promise<void> {
+		// An in-flight loop condition (or a deferred auto-submit timer) must not
+		// outlive session disposal: an unaborted `sleep 30`-style condition can
+		// resolve mid-teardown and drive `#passesLoopCondition` into invoking the
+		// pending input callback against a session that is already disposing.
+>>>>>>> 19d5b6f9df (feat(coding-agent): added osc 7577 program resume reporting)
 		this.#abortLoopCondition();
 		this.#cancelLoopAutoSubmit();
 		this.cancelGoalContinuation();
@@ -6786,6 +6823,7 @@ export class InteractiveMode implements InteractiveModeContext {
 			clearTimeout(stillClosingTimer);
 		}
 
+<<<<<<< HEAD
 		// A user quit removes the record. `/restart` re-reports first: dispose may have just persisted
 		// the session, so the record gains its `--restore`.
 		if (options?.clearResume) clearProgramResume();
@@ -6793,6 +6831,20 @@ export class InteractiveMode implements InteractiveModeContext {
 			reportProgramResume();
 			disposeProgramResume();
 		}
+=======
+		// Do not force a final render during teardown: disposed session/UI state can
+		// collapse to an empty frame, clearing the viewport and leaving the parent
+		// shell prompt at row 0. Stop from the last committed frame so the terminal
+		// hands Bash the cursor immediately after visible OMP content.
+		// Stop the run-state spinner interval BEFORE restoring the shell title, so a
+		// pending tick cannot re-emit an OSC title after `popTerminalTitle` hands the
+		// terminal back (which would leave the parent shell with a `π ⠋ …` tab).
+		disposeTerminalTitleState();
+		disposeProgramStatus();
+		if (options?.clearResume) clearProgramResume();
+		else disposeProgramResume();
+		popTerminalTitle();
+>>>>>>> 19d5b6f9df (feat(coding-agent): added osc 7577 program resume reporting)
 		this.stop();
 		// Also waits out a hand-back an earlier stop() left in flight.
 		try {
