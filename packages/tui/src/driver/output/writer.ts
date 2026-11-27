@@ -716,6 +716,7 @@ export class FrameWriter {
 		if (this.#clipped > 0) {
 			cursor = cursor && cursor.row >= this.#clipped ? { row: cursor.row - this.#clipped, col: cursor.col } : null;
 		}
+<<<<<<< HEAD
 		const past: string[] = [];
 		const pastWidths: (number | undefined)[] = [];
 		let pastGraphics = false;
@@ -729,6 +730,9 @@ export class FrameWriter {
 				pastOsc66 ||= meta.osc66;
 			}
 		}
+=======
+		let past = history ? history.rows.map(row => normalizeRow(row, width)) : [];
+>>>>>>> 848433f6ae (fix(tui): emitted prompt marks only on scrollback commit)
 		let skipped = 0;
 		if (this.#pushed.length > 0 && (this.#pendingClear || history?.kind === "replay")) this.#pushed = [];
 		if (this.#pushed.length > 0 && past.length > 0) {
@@ -744,8 +748,12 @@ export class FrameWriter {
 			}
 			this.#pushed = same === past.length ? this.#pushed.slice(same) : [];
 			skipped = same;
+<<<<<<< HEAD
 			past.splice(0, skipped);
 			pastWidths.splice(0, skipped);
+=======
+			past = past.slice(skipped);
+>>>>>>> 848433f6ae (fix(tui): emitted prompt marks only on scrollback commit)
 		}
 		// Compare plain rows before adding one-shot control sequences: a resize
 		// can already have scrolled some of these rows beyond the writer's reach.
@@ -753,6 +761,7 @@ export class FrameWriter {
 			for (const { row, before, after } of history.marks) {
 				const index = row - skipped;
 				const text = past[index];
+<<<<<<< HEAD
 				if (text !== undefined) {
 					past[index] = before + text + after;
 					pastWidths[index] = undefined;
@@ -761,6 +770,9 @@ export class FrameWriter {
 						if (before.includes("\x1b]66;") || after.includes("\x1b]66;")) pastOsc66 = true;
 					}
 				}
+=======
+				if (text !== undefined) past[index] = before + text + after;
+>>>>>>> 848433f6ae (fix(tui): emitted prompt marks only on scrollback commit)
 			}
 		}
 		// History under an empty viewport ends with the row the cursor parks on, made by a line feed like

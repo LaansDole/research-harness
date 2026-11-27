@@ -1,6 +1,7 @@
 /** @jsxImportSource @oh-my-pi/pi-tui */
 import { expect, test } from "bun:test";
 import { signal } from "@oh-my-pi/pi-tui";
+<<<<<<< HEAD
 import { replaysPromptMarks } from "@oh-my-pi/pi-tui/driver/caps/identity";
 import { createTerminalDriver } from "@oh-my-pi/pi-tui/driver/index";
 import { createSurface, settle } from "@oh-my-pi/pi-tui/surface";
@@ -8,6 +9,13 @@ import { TermBackend } from "@oh-my-pi/pi-tui/term/backend";
 import { type MemoryTerminalInit, memoryTerminal } from "@oh-my-pi/pi-tui/testing/memory-terminal";
 import { PLAIN_THEME } from "@oh-my-pi/pi-tui/theme/plain";
 import { legacyTextToRichText } from "../../../../src/atoms";
+=======
+import { createTerminalDriver } from "@oh-my-pi/pi-tui/driver/index";
+import { createSurface, settle } from "@oh-my-pi/pi-tui/surface";
+import { TermBackend } from "@oh-my-pi/pi-tui/term/backend";
+import { memoryTerminal } from "@oh-my-pi/pi-tui/testing/memory-terminal";
+import { PLAIN_THEME } from "@oh-my-pi/pi-tui/theme/plain";
+>>>>>>> 848433f6ae (fix(tui): emitted prompt marks only on scrollback commit)
 import { UserMessage, type UserMessageModel } from "../../../../src/ui/transcript/messages/user-message";
 import { screenSuite, single } from "./harness";
 
@@ -62,6 +70,7 @@ screenSuite("user-message", corpusCase => {
 	};
 });
 
+<<<<<<< HEAD
 const ED3 = "\x1b[3J";
 
 const zones = (text: string) =>
@@ -131,10 +140,39 @@ test("emits one OSC 133 zone per prompt in terminal history, and marks it again 
 	const session = await zoneSession({ columns: 40, rows: 8 });
 	const { output, sinceClear, reset } = session;
 	try {
+=======
+test("emits complete OSC 133 zones only on first retirement, not during viewport or history redraws", async () => {
+	const term = memoryTerminal({ columns: 40, rows: 8 });
+	const driver = createTerminalDriver(term.options);
+	const rebuilt = signal(false);
+	const dock = signal<readonly string[]>([]);
+	const first = { text: "first prompt", promptZoneKey: {} };
+	const surface = createSurface(() => ({
+		main: () =>
+			rebuilt()
+				? [
+						<UserMessage key="rebuilt" model={first} />,
+						<UserMessage key="suppressed" model={{ text: "unmarked prompt", promptZones: false }} />,
+						<UserMessage key="new" model={{ text: "next prompt" }} />,
+					]
+				: <UserMessage key="original" model={first} />,
+		dock: <rows lines={dock} />,
+	}));
+	const backend = new TermBackend({ surface, driver, theme: () => PLAIN_THEME });
+	const output = () => term.output.join("");
+	const reset = () => {
+		driver.resetDisplay();
+		backend.renderNow();
+	};
+	try {
+		await driver.start();
+		backend.start();
+>>>>>>> 848433f6ae (fix(tui): emitted prompt marks only on scrollback commit)
 		for (let i = 0; i < 5; i++) reset();
 		expect(output()).toContain("first prompt");
 		expect(output()).not.toContain("\x1b]133;");
 
+<<<<<<< HEAD
 		session.retireFirst();
 		expect(zones(output())).toEqual(["first prompt"]);
 		session.dock.set(["1", "2", "3", "4", "5", "6", "7", "8"]);
@@ -225,6 +263,27 @@ test("UserMessage expands temporary unwrapped pastes inline while keeping wrappe
 		expect(marks[0]?.t).toContain("#1");
 		expect(marks[0]?.hovercard).toMatchObject({ k: "col", c: [{ k: "text" }, { k: "text" }] });
 	} finally {
+=======
+		// The top two rows enter history; the bubble's bottom padding is still live.
+		settle(surface.main()[0]!);
+		dock.set(["1", "2", "3", "4", "5", "6", "7"]);
+		backend.renderNow();
+		const zones = () =>
+			Array.from(output().matchAll(/\x1b]133;A\x07(.*?)\x1b]133;B\x07\x1b]133;C\x07\x1b]133;D;0\x07/g), match =>
+				Bun.stripANSI(match[1]!).trim(),
+			);
+		expect(zones()).toEqual(["first prompt"]);
+
+		reset(); // Rewrites the partially retired bubble at the head of the viewport.
+		rebuilt.set(true); // A transcript rebuild can also remount the same message.
+		reset();
+		backend.flush();
+		expect(zones()).toEqual(["first prompt", "next prompt"]);
+		expect(output().match(/\x1b]133;[ABCD]/g)).toHaveLength(8);
+	} finally {
+		backend.stop();
+		await driver.stop();
+>>>>>>> 848433f6ae (fix(tui): emitted prompt marks only on scrollback commit)
 		surface.dispose();
 	}
 });

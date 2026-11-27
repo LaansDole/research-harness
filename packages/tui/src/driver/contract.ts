@@ -77,6 +77,13 @@ export interface HistoryRowMark {
 	readonly after: string;
 }
 
+/** Control sequences that must bracket one newly committed history row in the same write. */
+export interface HistoryRowMark {
+	readonly row: number;
+	readonly before: string;
+	readonly after: string;
+}
+
 /** A frame the terminal backend asks the writer to show. */
 export interface FramePlan {
 	/**
@@ -88,6 +95,7 @@ export interface FramePlan {
 		readonly id: number;
 		readonly rows: readonly string[];
 		readonly kind?: "append" | "replay";
+<<<<<<< HEAD
 		/** Original strings at indexes where a cut image was replaced; lets the writer recognize rows a resize already pushed. */
 		readonly originalRows?: readonly (string | undefined)[];
 		/**
@@ -95,6 +103,9 @@ export interface FramePlan {
 		 * because the clear before it erased the old marks or because it appends a second copy.
 		 * A viewport repaint never carries marks.
 		 */
+=======
+		/** Marks for new rows only; omitted from the portion that replays old history. */
+>>>>>>> 848433f6ae (fix(tui): emitted prompt marks only on scrollback commit)
 		readonly marks?: readonly HistoryRowMark[];
 	};
 	/** The complete mutable screen image anchored below history (no row wider than the screen). */

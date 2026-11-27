@@ -23,7 +23,10 @@
  * focused kind's widget (an editor turns them into `edit` events); clicks
  * resolve through the last frame's hit regions.
  */
+<<<<<<< HEAD
 import { segmentGraphemes } from "@oh-my-pi/pi-utils/graphemes";
+=======
+>>>>>>> 848433f6ae (fix(tui): emitted prompt marks only on scrollback commit)
 import type {
 	FramePlan,
 	HistoryRowMark,
@@ -32,11 +35,16 @@ import type {
 	TerminalCapabilities,
 	TerminalDriver,
 } from "../driver/contract";
+<<<<<<< HEAD
 import { dropCutImages, holdsImage } from "../driver/images/anchor";
 import { DEFAULT_CELL, layoutCell } from "../driver/images/fit";
 import type { TerminalImages } from "../driver/images/store";
 import { KITTY_PLACEHOLDER } from "../driver/images/kitty";
 import { clipViewportImages, maskOverlayImages } from "../driver/images/viewport";
+=======
+import { dropCutImages } from "../driver/images/anchor";
+import { DEFAULT_CELL } from "../driver/images/fit";
+>>>>>>> 848433f6ae (fix(tui): emitted prompt marks only on scrollback commit)
 import { bubbleEvent, bubbleKey, bubblePaste, keypathOf, pathTo } from "../dispatch";
 import type { KeyEvent } from "../events";
 import type { ScrollRequest, UiNode } from "../node";
@@ -198,6 +206,7 @@ interface PendingBatch {
 	readonly history: NonNullable<FramePlan["history"]>;
 	/** Marks offered with this batch; they are spent only when the driver acknowledges it. */
 	readonly marked?: ReadonlyMap<object, HistoryRowMark>;
+<<<<<<< HEAD
 	/** A replay that marks its rows again: once written, only its own marks are spent. */
 	readonly remarked?: boolean;
 	/** Live main nodes the batch writes whole (committed on acknowledgement). */
@@ -216,6 +225,10 @@ interface PendingBatch {
 	readonly replayed?: readonly Block[];
 	/** Nodes whose own rows the batch writes (not only a separator): see {@link TermBackend.contentInHistory}. */
 	readonly content: readonly UiNode[];
+=======
+	/** Live main nodes the batch writes whole (committed on acknowledgement). */
+	readonly nodes: readonly UiNode[];
+>>>>>>> 848433f6ae (fix(tui): emitted prompt marks only on scrollback commit)
 	/** A streaming node's stable head moved into history: its emitted rows after this batch. */
 	readonly head?: { readonly node: UiNode; readonly rows: readonly string[]; readonly count: number };
 	/** The last non-empty block whose rows this batch writes. */
@@ -522,12 +535,17 @@ export class TermBackend {
 	/** The `main` list the frontier was last checked against. */
 	#frontierChecked: readonly UiNode[] | undefined;
 	#pending: PendingBatch | undefined;
+<<<<<<< HEAD
 	/**
 	 * Keys of marks written to terminal history, so a repaint never writes them twice. A replay
 	 * clears that history or appends a new copy of it, so it marks the replayed rows again unless
 	 * {@link TermBackendOptions.replayHistoryMarks} is off.
 	 */
 	#marked = new WeakSet<object>();
+=======
+	/** Written marks stay spent even if a resize or transcript edit replays their rows. */
+	readonly #marked = new WeakSet<object>();
+>>>>>>> 848433f6ae (fix(tui): emitted prompt marks only on scrollback commit)
 	/** The last non-empty main block with rows in history (what the first live block is separated from). */
 	#historyTail: UiNode | undefined;
 	/** Rows of live main nodes already moved into history (streaming heads), not repainted in the viewport. */
@@ -862,10 +880,14 @@ export class TermBackend {
 		const pending = this.#pending;
 		if (pending && written === pending.history.id) {
 			const replay = pending.history.kind === "replay";
+<<<<<<< HEAD
 			if (pending.remarked) this.#marked = new WeakSet();
 			if (pending.marked) for (const key of pending.marked.keys()) this.#marked.add(key);
 			if (replay) this.#withContent.clear();
 			for (const node of pending.content) this.#withContent.add(node);
+=======
+			if (pending.marked) for (const key of pending.marked.keys()) this.#marked.add(key);
+>>>>>>> 848433f6ae (fix(tui): emitted prompt marks only on scrollback commit)
 			for (const node of pending.nodes) {
 				this.#committed.add(node);
 				this.#emitted.delete(node);
@@ -882,10 +904,14 @@ export class TermBackend {
 			if (replay || pending.last) this.#historyTail = pending.last;
 			this.#pending = undefined;
 			this.#frontierChecked = undefined;
+<<<<<<< HEAD
 			if (replay) {
 				this.#replay = false;
 				this.#unpin = false;
 			}
+=======
+			if (replay) this.#replay = false;
+>>>>>>> 848433f6ae (fix(tui): emitted prompt marks only on scrollback commit)
 			// What became eligible while the batch waited retires in the next frame.
 			this.requestRender();
 		}
@@ -1342,6 +1368,7 @@ export class TermBackend {
 			const content = ledgerContent;
 			const rows: string[] = ledger ?? [];
 			let last = ledgerLast;
+<<<<<<< HEAD
 			let marked = ledgerMarks;
 			// Where the rows of a block this batch continues end in it (0: it continues none): its
 			// earlier rows went out with an earlier batch, so an anchored image spanning that seam
@@ -1357,6 +1384,12 @@ export class TermBackend {
 					(remark || !this.#marked.has(mark.key)) &&
 					!marked?.has(mark.key)
 				) {
+=======
+			let marked: Map<object, HistoryRowMark> | undefined;
+			const appendRows = (block: Block, from: number, to: number): void => {
+				const mark = block.historyMark;
+				if (mark && mark.row >= from && mark.row < to && !this.#marked.has(mark.key) && !marked?.has(mark.key)) {
+>>>>>>> 848433f6ae (fix(tui): emitted prompt marks only on scrollback commit)
 					(marked ??= new Map()).set(mark.key, {
 						row: rows.length + mark.row - from,
 						before: mark.before,
@@ -1377,7 +1410,10 @@ export class TermBackend {
 					leads[live] = undefined;
 					for (let i = leadAt(live); i > 0; i--) rows.push("");
 					appendRows(block, skip, block.rows.length);
+<<<<<<< HEAD
 					if (skip > 0) carriedEnd = rows.length;
+=======
+>>>>>>> 848433f6ae (fix(tui): emitted prompt marks only on scrollback commit)
 				}
 				if (block.rows.length > 0) last = node;
 				this.#retiring.add(node);
@@ -1411,8 +1447,11 @@ export class TermBackend {
 						for (let i = lead; i > 0; i--) rows.push("");
 						const stop = Math.min(skip + take, block.rows.length);
 						appendRows(block, skip, stop);
+<<<<<<< HEAD
 						if (skip > 0) carriedEnd = rows.length;
 						if (stop > skip) content.push(node);
+=======
+>>>>>>> 848433f6ae (fix(tui): emitted prompt marks only on scrollback commit)
 						head = { node, rows: block.rows, count: stop };
 						skips[live] = stop;
 						leads[live] = 0;
@@ -1434,22 +1473,32 @@ export class TermBackend {
 					id: this.#nextHistoryId++,
 					rows,
 					...(ledger ? { kind: "replay" } : {}),
+<<<<<<< HEAD
 					...(originalRows ? { originalRows } : {}),
+=======
+>>>>>>> 848433f6ae (fix(tui): emitted prompt marks only on scrollback commit)
 					...(marked ? { marks: [...marked.values()] } : {}),
 				};
 				this.#pending = {
 					history,
+<<<<<<< HEAD
 					...(remark ? { remarked: true } : {}),
 					...(ledger ? { replayed: ledgerBlocks } : {}),
 					nodes: retired,
 					main,
 					blocks,
 					content,
+=======
+					nodes: retired,
+>>>>>>> 848433f6ae (fix(tui): emitted prompt marks only on scrollback commit)
 					...(marked ? { marked } : {}),
 					...(head ? { head } : {}),
 					last,
 					width,
+<<<<<<< HEAD
 					capacity,
+=======
+>>>>>>> 848433f6ae (fix(tui): emitted prompt marks only on scrollback commit)
 				};
 			} else {
 				// Nothing to write: the blocks stay live (committed with the next batch that has rows).
