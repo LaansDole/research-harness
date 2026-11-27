@@ -33,6 +33,7 @@ it("reports connecting, success, and failure from discovered servers, with the f
 		expect(events.slice(1)).toEqual(
 			expect.arrayContaining([
 				{ type: "connected", serverName: "alpha" },
+<<<<<<< HEAD
 				{ type: "failed", serverName: "invalid", error: invalid },
 				{ type: "failed", serverName: "missing", error: missing, sourcePath },
 			]),
@@ -40,4 +41,53 @@ it("reports connecting, success, and failure from discovered servers, with the f
 	} finally {
 		await manager.disconnectAll();
 	}
+=======
+			]);
+		} finally {
+			await manager.disconnectAll();
+		}
+	});
+
+	it("includes the originating config path when a discovered server fails to start", async () => {
+		const manager = new MCPManager(workDir);
+		const events: McpConnectionStatusEvent[] = [];
+		const missingCommand = path.join(workDir, "missing-mcp-server");
+		const configPath = path.join(workDir, ".codex", "config.toml");
+
+		try {
+			const result = await manager.connectServers(
+				{
+					broken: {
+						type: "stdio",
+						command: missingCommand,
+					},
+				},
+				{
+					broken: {
+						provider: "codex",
+						providerName: "Codex",
+						path: configPath,
+						level: "project",
+					},
+				},
+				event => events.push(event),
+				0,
+			);
+
+			const message = result.errors.get("broken") ?? "";
+			expect(message).toMatch(/ENOENT|No such file|not found/i);
+			expect(events).toEqual([
+				{ type: "connecting", serverNames: ["broken"] },
+				{
+					type: "failed",
+					serverName: "broken",
+					error: message,
+					sourcePath: configPath,
+				},
+			]);
+		} finally {
+			await manager.disconnectAll();
+		}
+	});
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 });

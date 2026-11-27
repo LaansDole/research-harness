@@ -49,6 +49,7 @@ async function allowedRoots(
 	const { roots, warnings } = await listClaudePluginRoots(ctx.home, ctx.cwd);
 	const flags = await Promise.all(roots.map(root => legacyProviderAllowed(root.path, surface)));
 	return { roots: roots.filter((_, i) => flags[i]), warnings };
+<<<<<<< HEAD
 }
 
 /** Run `load` on every plugin root allowed for non-skill/MCP components; results merge in root order after the root-listing warnings. */
@@ -58,6 +59,8 @@ async function loadPerRoot<T>(
 ): Promise<LoadResult<T>> {
 	const { roots, warnings } = await allowedRoots(ctx, "other");
 	return mergeLoadResults([{ items: [], warnings }, ...(await Promise.all(roots.map(root => load(root))))]);
+=======
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 }
 
 interface ClaudePluginManifest {

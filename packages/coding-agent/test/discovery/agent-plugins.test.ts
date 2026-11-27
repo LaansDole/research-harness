@@ -12,7 +12,11 @@ import {
 } from "@oh-my-pi/pi-coding-agent/discovery/agent-plugin-format";
 import { injectPluginDirRoots, listClaudePluginRoots } from "@oh-my-pi/pi-coding-agent/discovery/helpers";
 import { loadSkills } from "@oh-my-pi/pi-coding-agent/extensibility/skills";
+<<<<<<< HEAD
 import { getPluginsDir } from "@oh-my-pi/pi-utils";
+=======
+import { getPluginsDir, removeWithRetries } from "@oh-my-pi/pi-utils";
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 import "@oh-my-pi/pi-coding-agent/discovery/agent-plugins";
 import "@oh-my-pi/pi-coding-agent/discovery/claude-plugins";
 import {
@@ -182,6 +186,7 @@ describe("parseAgentPluginMcp", () => {
 });
 
 describe("agent-plugins discovery", () => {
+<<<<<<< HEAD
 	const ctx = useTempHome("agent-plugins-test-");
 	let pluginPath = "";
 	const loadSkillsCap = () => loadCapability<Skill>("skills", { cwd: ctx.home });
@@ -190,12 +195,68 @@ describe("agent-plugins discovery", () => {
 	const installStd = async (files: Record<string, string>, fields: Record<string, unknown> = {}) => {
 		await writeFiles(pluginPath, { "plugin.json": manifest({ name: "std-plugin", ...fields }), ...files });
 		await writeRegistry(ctx.home, { "std-plugin@market": pluginPath });
+=======
+	let tempDir: string;
+	let pluginPath: string;
+
+	const writeRegistry = async (installPath: string, id = "std-plugin@market") => {
+		const pluginsDir = path.join(tempDir, ".omp", "plugins");
+		await fs.mkdir(pluginsDir, { recursive: true });
+		await fs.writeFile(
+			path.join(pluginsDir, "installed_plugins.json"),
+			JSON.stringify({
+				version: 2,
+				plugins: {
+					[id]: [
+						{
+							scope: "user",
+							installPath,
+							version: "1.0.0",
+							installedAt: "2026-01-01T00:00:00Z",
+							lastUpdated: "2026-01-01T00:00:00Z",
+						},
+					],
+				},
+			}),
+		);
+	};
+
+	const writeManifest = async (fields: Record<string, unknown> = {}) => {
+		await fs.writeFile(
+			path.join(pluginPath, "plugin.json"),
+			JSON.stringify({ $schema: AGENT_PLUGIN_MANIFEST_SCHEMA, name: "std-plugin", ...fields }),
+		);
+	};
+
+	const writeSkill = async (dirName: string, frontmatter: string) => {
+		const dir = path.join(pluginPath, "skills", dirName);
+		await fs.mkdir(dir, { recursive: true });
+		await fs.writeFile(path.join(dir, "SKILL.md"), `---\n${frontmatter}\n---\nBody\n`);
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 	};
 	const DEPLOY = { "skills/deploy/SKILL.md": skillMd("name: deploy\ndescription: Deploy things") };
 
 	beforeEach(async () => {
+<<<<<<< HEAD
 		pluginPath = path.join(ctx.home, "plugins", "std-plugin");
 		await fs.mkdir(pluginPath, { recursive: true });
+=======
+		clearClaudePluginRootsCache();
+		clearAgentPluginRootCache();
+		clearFsCache();
+		tempDir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "agent-plugins-test-")));
+		pluginPath = path.join(tempDir, "plugins", "std-plugin");
+		await fs.mkdir(pluginPath, { recursive: true });
+		vi.spyOn(os, "homedir").mockReturnValue(tempDir);
+	});
+
+	afterEach(async () => {
+		clearClaudePluginRootsCache();
+		clearAgentPluginRootCache();
+		clearFsCache();
+		vi.restoreAllMocks();
+		await removeWithRetries(tempDir);
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 	});
 
 	test("discovers skills and MCP servers from a standard plugin", async () => {
@@ -365,6 +426,7 @@ describe("agent-plugins discovery", () => {
 	});
 
 	test("gives same-name installs distinct, stable persistent data directories", async () => {
+<<<<<<< HEAD
 		const otherPath = path.join(ctx.home, "plugins", "std-plugin-b");
 		const server = (name: string) => mcp({ [name]: { type: "stdio", command: "server" } });
 		await writeFiles(ctx.home, {
@@ -374,6 +436,40 @@ describe("agent-plugins discovery", () => {
 			"plugins/std-plugin-b/mcp.json": server("b"),
 		});
 		await writeRegistry(ctx.home, { "std-plugin@market1": pluginPath, "std-plugin@market2": otherPath });
+=======
+		const otherPath = path.join(tempDir, "plugins", "std-plugin-b");
+		await fs.mkdir(otherPath, { recursive: true });
+		await writeManifest();
+		await fs.writeFile(
+			path.join(otherPath, "plugin.json"),
+			JSON.stringify({ $schema: AGENT_PLUGIN_MANIFEST_SCHEMA, name: "std-plugin" }),
+		);
+		const mcpDoc = (server: string) =>
+			JSON.stringify({
+				$schema: AGENT_PLUGIN_MCP_SCHEMA,
+				mcpServers: { [server]: { type: "stdio", command: "server" } },
+			});
+		await fs.writeFile(path.join(pluginPath, "mcp.json"), mcpDoc("a"));
+		await fs.writeFile(path.join(otherPath, "mcp.json"), mcpDoc("b"));
+		const pluginsDir = path.join(tempDir, ".omp", "plugins");
+		await fs.mkdir(pluginsDir, { recursive: true });
+		const entry = (installPath: string) => [
+			{
+				scope: "user",
+				installPath,
+				version: "1.0.0",
+				installedAt: "2026-01-01T00:00:00Z",
+				lastUpdated: "2026-01-01T00:00:00Z",
+			},
+		];
+		await fs.writeFile(
+			path.join(pluginsDir, "installed_plugins.json"),
+			JSON.stringify({
+				version: 2,
+				plugins: { "std-plugin@market1": entry(pluginPath), "std-plugin@market2": entry(otherPath) },
+			}),
+		);
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 
 		const dataDirs = async () => {
 			const mcps = (await loadMcps()).all;
@@ -390,6 +486,7 @@ describe("agent-plugins discovery", () => {
 	});
 
 	test("namespaces colliding plugin skills by manifest name, stable across version bumps (#12151)", async () => {
+<<<<<<< HEAD
 		const installBoth = async (versions: Record<string, string>) => {
 			const registry: Record<string, Record<string, unknown>[]> = {};
 			for (const plugin in versions) {
@@ -400,6 +497,36 @@ describe("agent-plugins discovery", () => {
 					"skills/tdd/SKILL.md": skillMd(`name: tdd\ndescription: ${plugin} TDD`),
 				});
 				registry[`${plugin}@market`] = [{ scope: "user", installPath: root, version }];
+=======
+		const cacheRoot = path.join(tempDir, "plugins", "cache", "market");
+		const install = async (plugin: string, version: string) => {
+			const root = path.join(cacheRoot, plugin, version);
+			await fs.mkdir(path.join(root, "skills", "tdd"), { recursive: true });
+			await fs.writeFile(
+				path.join(root, "plugin.json"),
+				JSON.stringify({ $schema: AGENT_PLUGIN_MANIFEST_SCHEMA, name: plugin }),
+			);
+			await fs.writeFile(
+				path.join(root, "skills", "tdd", "SKILL.md"),
+				`---\nname: tdd\ndescription: ${plugin} TDD\n---\n${plugin} body\n`,
+			);
+			return root;
+		};
+		const writeInstalls = async (entries: Record<string, [string, string]>) => {
+			const pluginsDir = path.join(tempDir, ".omp", "plugins");
+			await fs.mkdir(pluginsDir, { recursive: true });
+			const plugins: Record<string, unknown[]> = {};
+			for (const [id, [installPath, version]] of Object.entries(entries)) {
+				plugins[id] = [
+					{
+						scope: "user",
+						installPath,
+						version,
+						installedAt: "2026-01-01T00:00:00Z",
+						lastUpdated: "2026-01-01T00:00:00Z",
+					},
+				];
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 			}
 			await writeRegistry(ctx.home, registry);
 			clearDiscoveryCaches();

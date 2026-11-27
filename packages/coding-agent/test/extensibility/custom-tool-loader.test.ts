@@ -110,6 +110,14 @@ describe("custom tool loader", () => {
 	// #5618: an MCP-wrapping tool attaching a stdin consumer at import steals Bun's single stdin
 	// reader; the guard must restore stdin on the success path too.
 	it("restores host stdin after a tool hijacks it at import time (#5618)", async () => {
+<<<<<<< HEAD
+=======
+		// A custom tool wrapping an MCP server attaches a stdin consumer at module top
+		// level (a bare `resume()` here stands in for `new StdioServerTransport()`).
+		// Without the stdin guard this steals Bun's single stdin reader and the
+		// TUI goes permanently deaf after one keypress. The tool also exports a
+		// valid default, so the guard must restore stdin on the success path too.
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 		const hijackTool = await writeTool(
 			"stdin-hijack.js",
 			esmTool("stdin_hijack_tool", '"d"', ['process.stdin.on("data", () => {});', "process.stdin.resume();"]),

@@ -370,7 +370,11 @@ Overlay paths are resolved relative to the process working directory (and `~` is
 
 ## Path-scoped arrays
 
+<<<<<<< HEAD
 Five array settings — `enabledModels`, `disabledProviders`, `bash.patterns`, `bashInterceptor.patterns`, and `toolInterceptor.rules` — accept path-scoped entries in addition to unscoped entries, so a single global config can behave differently per directory without maintaining separate `<repo>/.omp/config.yml` files:
+=======
+Four array settings — `enabledModels`, `disabledProviders`, `bash.patterns`, and `bashInterceptor.patterns` — accept path-scoped entries in addition to unscoped entries, so a single global config can behave differently per directory without maintaining separate `<repo>/.omp/config.yml` files:
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 
 ```yaml
 enabledModels:
@@ -406,7 +410,11 @@ Accepted **path** keys (any of them, combined): `path`, `paths`, `pathPrefix`, `
 
 Accepted **value** keys:
 
+<<<<<<< HEAD
 - `models` (for `enabledModels`), `providers` (for `disabledProviders`), `patterns` (for `bash.patterns` and `bashInterceptor.patterns`), or `rules` (for `toolInterceptor.rules`)
+=======
+- `models` (for `enabledModels`), `providers` (for `disabledProviders`), or `patterns` (for `bash.patterns` and `bashInterceptor.patterns`)
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 - `values` or `items` (for any path-scoped setting)
 
 For `bash.patterns`, `bashInterceptor.patterns`, and `toolInterceptor.rules`, a scoped entry may wrap a list under `patterns` (for `bash.patterns` and `bashInterceptor.patterns`), `rules` (for `toolInterceptor.rules`), `values`, or `items`, carry the rule fields itself (`{ path, match, approval }` or `{ path, tools, pattern, message }`), or both; inside its scope it contributes its own rule first, then the listed rules in order. Listed rules may be path-scoped themselves, narrowing the outer scope. An entry whose path keys hold no string (for example `path: ~`, which YAML reads as null; quote it as `"~"` for your home directory) is not scoped and applies everywhere. When `bashInterceptor.patterns` or `toolInterceptor.rules` contains only path-scoped entries, the built-in rules still apply after any matching scoped rules; one unscoped rule in that list makes it replace the built-ins, but rules a project or `--config` overlay prepends onto it do not. Malformed `toolInterceptor.rules` entries (including nested-list containers without a usable path scope) fail settings validation; for the other settings, malformed scoped entries are ignored. Path scoping is resolved **after** the layer merge, so it reads the final effective array for the active working directory.

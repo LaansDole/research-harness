@@ -1536,6 +1536,7 @@ describe("Settings", () => {
 		});
 	});
 
+<<<<<<< HEAD
 	it("reports the extensions source level: user for user settings and overrides, project for project settings.json", async () => {
 		await writeSettings({ extensions: ["../user-ext"] });
 		const settings = await init();
@@ -1562,6 +1563,58 @@ describe("Settings", () => {
 				`[OMP] Failed to parse ${projectSettingsJson()}`,
 			]);
 			const warnSpy = silenceWarnings();
+=======
+	describe("extensionsSourceLevel", () => {
+		it("reports project when the project settings.json supplies extensions", async () => {
+			const projectSettings = path.join(getProjectAgentDir(projectDir), "settings.json");
+			fs.mkdirSync(path.dirname(projectSettings), { recursive: true });
+			fs.writeFileSync(projectSettings, JSON.stringify({ extensions: ["../project-ext"] }));
+
+			const settings = await Settings.init({ cwd: projectDir, agentDir });
+			expect(cfgExtensions.get(settings)).toContain("../project-ext");
+			expect(settings.extensionsSourceLevel()).toBe("project");
+		});
+
+		it("reports user for a user-only setting and for runtime overrides", async () => {
+			await writeSettings({ extensions: ["../user-ext"] });
+			const settings = await Settings.init({ cwd: projectDir, agentDir });
+			expect(settings.extensionsSourceLevel()).toBe("user");
+
+			cfgExtensions.override(settings, ["../override-ext"]);
+			expect(settings.extensionsSourceLevel()).toBe("user");
+		});
+	});
+
+	describe("project settings.json parse warnings", () => {
+		it("logs capability warnings when project settings.json fails to parse", async () => {
+			const projectSettings = path.join(getProjectAgentDir(projectDir), "settings.json");
+			await Bun.write(projectSettings, '{ "symbolPreset": "ascii", }');
+
+			const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
+
+			const settings = await Settings.init({ cwd: projectDir, agentDir, inMemory: true });
+			expect(cfgSymbolPreset.get(settings)).toBe("unicode");
+			expect(warnSpy).toHaveBeenCalledWith(
+				expect.stringMatching(/Settings: \[OMP\] Failed to parse .*settings\.json/),
+			);
+
+			warnSpy.mockRestore();
+		});
+
+		it("drops user-level warnings that #readProjectSettings does not merge", async () => {
+			const projectSettingsJson = path.join(getProjectAgentDir(projectDir), "settings.json");
+			vi.spyOn(discovery, "loadCapability").mockResolvedValue({
+				items: [],
+				all: [],
+				warnings: [
+					`[OMP] Failed to parse ${path.join(tempDir.path(), "home", ".omp", "agent", "settings.json")}`,
+					"[OMP] Failed to load: boom",
+					`[OMP] Failed to parse ${projectSettingsJson}`,
+				],
+				providers: [],
+			});
+			const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 
 			await init({ inMemory: true });
 
@@ -1572,22 +1625,44 @@ describe("Settings", () => {
 		it("logs project warnings when the cwd is a filesystem root", async () => {
 			const root = path.parse(projectDir).root;
 			const rootSettingsJson = path.join(getProjectAgentDir(root), "settings.json");
+<<<<<<< HEAD
 			mockCapabilityWarnings([`[OMP] Failed to parse ${rootSettingsJson}`]);
 			const warnSpy = silenceWarnings();
 
 			await init({ cwd: root, inMemory: true });
+=======
+			vi.spyOn(discovery, "loadCapability").mockResolvedValue({
+				items: [],
+				all: [],
+				warnings: [`[OMP] Failed to parse ${rootSettingsJson}`],
+				providers: [],
+			});
+			const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 
 			expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining(rootSettingsJson));
 		});
 
+<<<<<<< HEAD
 		it("surfaces a project file that becomes malformed after startup once across reloads", async () => {
 			const warnSpy = silenceWarnings();
 			const parseFailures = () => warnSpy.mock.calls.filter(args => String(args[0]).includes("Failed to parse"));
 			const settings = await init();
 			expect(parseFailures()).toHaveLength(0);
+=======
+		it("logs a persistently malformed project file once across reloads", async () => {
+			const projectSettings = path.join(getProjectAgentDir(projectDir), "settings.json");
+			await Bun.write(projectSettings, '{ "symbolPreset": "ascii", }');
+
+			const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
+
+			const settings = await Settings.init({ cwd: projectDir, agentDir });
+			expect(warnSpy.mock.calls.filter(args => String(args[0]).includes("Failed to parse"))).toHaveLength(1);
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 
 			await Bun.write(projectSettingsJson(), malformedJson);
 			await settings.reloadFromDisk();
+<<<<<<< HEAD
 			expect(cfgSymbolPreset.get(settings)).toBe("unicode");
 			expect(warnSpy).toHaveBeenCalledWith(
 				expect.stringContaining(`Settings: [OMP] Failed to parse ${projectSettingsJson()}`),
@@ -1595,6 +1670,23 @@ describe("Settings", () => {
 
 			await settings.reloadFromDisk();
 			expect(parseFailures()).toHaveLength(1);
+=======
+			expect(warnSpy.mock.calls.filter(args => String(args[0]).includes("Failed to parse"))).toHaveLength(1);
+		});
+
+		it("surfaces a project file that becomes malformed after startup", async () => {
+			const projectSettings = path.join(getProjectAgentDir(projectDir), "settings.json");
+
+			const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
+			const settings = await Settings.init({ cwd: projectDir, agentDir });
+			expect(warnSpy.mock.calls.filter(args => String(args[0]).includes("Failed to parse"))).toHaveLength(0);
+
+			await Bun.write(projectSettings, '{ "symbolPreset": "ascii", }');
+			await settings.reloadFromDisk();
+
+			expect(cfgSymbolPreset.get(settings)).toBe("unicode");
+			expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining(projectSettings));
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 		});
 	});
 });

@@ -16,11 +16,29 @@ import { TempDir } from "@oh-my-pi/pi-utils";
 import { createInMemoryAuthStorage } from "./helpers/agent-session-setup";
 import { cleanupTempHome } from "./helpers/temp-home-cleanup";
 
+<<<<<<< HEAD
 const SKILL_DIR = path.join(".omp", "skills", "test-skill");
 const userMessage = (content: string): UserMessage => ({ role: "user", content, timestamp: Date.now() });
 const promptText = (s: AgentSession) => s.agent.state.systemPrompt.join("\n");
 const notices = (s: AgentSession) =>
 	s.agent.state.messages.filter(message => message.role === "custom" && message.customType === "skillful-notice");
+=======
+import { cfgSkillful } from "@oh-my-pi/pi-coding-agent/session/settings";
+
+function createUserMessage(content: string): UserMessage {
+	return { role: "user", content, timestamp: Date.now() };
+}
+
+function createIsolatedSkillsSettings(overrides: Record<string, unknown> = {}): Settings {
+	return Settings.isolated({
+		"skills.enabled": true,
+		"skills.enableClaudeProject": false,
+		"skills.enablePiUser": false,
+		"skills.enablePiProject": true,
+		...overrides,
+	});
+}
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 
 describe("skillful setting and /skillful session toggle", () => {
 	let tempDir: string;

@@ -116,6 +116,23 @@ export function filterByProvider(extensions: Extension[], providerId: string): E
 	return providerId === "all" ? extensions : extensions.filter(ext => ext.source.provider === providerId);
 }
 
+<<<<<<< HEAD
+=======
+/** An item's state from its source: disabled by the user, shadowed, or provider off. */
+export function resolveExtensionState(
+	source: { provider: string },
+	disabled: boolean,
+	shadowed: boolean,
+	providers: readonly ExtensionProvider[],
+): { state: ExtensionState; disabledReason?: DisabledReason } {
+	if (disabled) return { state: "disabled", disabledReason: "item-disabled" };
+	if (shadowed) return { state: "shadowed", disabledReason: "shadowed" };
+	const provider = providers.find(entry => entry.id === source.provider);
+	if (provider?.enabled === false) return { state: "disabled", disabledReason: "provider-disabled" };
+	return { state: "active" };
+}
+
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 /** `ext` with the user's disable list applied (immediate feedback before a refresh). */
 export function withDisabledIds(
 	ext: Extension,
@@ -463,6 +480,7 @@ export function contentData(ext: Extension) {
 
 /** `Active`, `Disabled (why)`, `Shadowed by …`. */
 export function enablementLabel(state: ExtensionState, reason?: string, shadowedBy?: string): string {
+<<<<<<< HEAD
 	if (state === "active") return "Active";
 	if (state === "shadowed") return `Shadowed${shadowedBy ? ` by ${sanitizeDisplayText(shadowedBy)}` : ""}`;
 	const why =
@@ -472,6 +490,22 @@ export function enablementLabel(state: ExtensionState, reason?: string, shadowed
 				? "manually disabled"
 				: "unknown";
 	return `Disabled (${why})`;
+=======
+	switch (state) {
+		case "active":
+			return "Active";
+		case "disabled":
+			return `Disabled (${
+				reason === "provider-disabled"
+					? "provider disabled"
+					: reason === "item-disabled"
+						? "manually disabled"
+						: "unknown"
+			})`;
+		case "shadowed":
+			return `Shadowed${shadowedBy ? ` by ${sanitizeDisplayText(shadowedBy)}` : ""}`;
+	}
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 }
 
 /** The inspector's identity for expand state: kind, id and path. */

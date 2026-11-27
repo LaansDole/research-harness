@@ -1314,6 +1314,7 @@ async function readPluginRoots(home: string, cwd: string | undefined, revalidate
 	}
 }
 
+<<<<<<< HEAD
 /**
  * Append a registry's enabled installs to `into` as OMP plugin roots, warning on malformed IDs and
  * entries. `scope` pins every root's scope (else each entry's own, default user);
@@ -1354,6 +1355,8 @@ function pushRegistryRoots(
 	}
 }
 
+=======
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 async function loadClaudePluginRoots(
 	ompRegistryPath: string,
 	resolvedProjectPath: string | null,
@@ -1371,7 +1374,41 @@ async function loadClaudePluginRoots(
 	if (ompContent) {
 		const ompRegistry = parseClaudePluginsRegistry(ompContent);
 		if (ompRegistry) {
+<<<<<<< HEAD
 			pushRegistryRoots(ompRegistry, roots, warnings, { dedupeInstallPaths: true });
+=======
+			for (const [pluginId, entries] of Object.entries(ompRegistry.plugins)) {
+				if (!Array.isArray(entries) || entries.length === 0) continue;
+
+				const atIndex = pluginId.lastIndexOf("@");
+				if (atIndex === -1) {
+					warnings.push(`Invalid plugin ID format (missing @marketplace): ${pluginId}`);
+					continue;
+				}
+				const pluginName = pluginId.slice(0, atIndex);
+				const marketplace = pluginId.slice(atIndex + 1);
+
+				for (const entry of entries) {
+					if (!entry.installPath || typeof entry.installPath !== "string") {
+						warnings.push(`Plugin ${pluginId} entry has no installPath`);
+						continue;
+					}
+					if (entry.enabled === false) continue;
+					// Deduplicate by installPath within same ID
+					if (roots.some(r => r.id === pluginId && r.path === entry.installPath)) continue;
+
+					roots.push({
+						id: pluginId,
+						marketplace,
+						plugin: pluginName,
+						version: entry.version || "unknown",
+						path: entry.installPath,
+						scope: entry.scope ?? "user",
+						origin: "omp",
+					});
+				}
+			}
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 		} else {
 			warnings.push(`Failed to parse OMP plugin registry: ${ompRegistryPath}`);
 		}

@@ -30,6 +30,7 @@ describe("MCP startup status", () => {
 			connectedServers: [`${home}/connected\tserver`],
 			failedServers: [
 				{
+<<<<<<< HEAD
 					serverName: `${home}/broken\nserver`,
 					sourcePath: `${home}/.omp/agent/mcp.json`,
 					error: `ENOENT\tPYTHONPATH=${home}:/opt/lib; config \`${home}/cfg\`\n${"x".repeat(120)}`,
@@ -49,6 +50,18 @@ describe("MCP startup status", () => {
 		]) {
 			expect(message).toContain(fragment);
 		}
+=======
+					serverName: "broken",
+					error: `ENOENT ${"missing executable ".repeat(10)}`,
+					sourcePath: `${os.homedir()}/.omp/agent/mcp.json`,
+				},
+			],
+		});
+
+		expect(message).not.toContain(os.homedir());
+		expect(message).toContain("broken [config: ~/.omp/agent/mcp.json]: ENOENT");
+		expect(message).toContain("…");
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 	});
 
 	it("shortens config sources when the home directory contains spaces", () => {

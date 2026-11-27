@@ -691,6 +691,153 @@ export class MCPCommandController {
 				const source = manager.getSource(name);
 				if (source) discoveredServers.push({ name, source });
 			}
+<<<<<<< HEAD
+=======
+
+			const builtinDrops = this.ctx.mcpManager?.getBuiltinDrops();
+			if (
+				userServers.length === 0 &&
+				projectServers.length === 0 &&
+				discoveredServers.length === 0 &&
+				disabledServerNames.size === 0 &&
+				!builtinDrops?.size
+			) {
+				this.#showReport(
+					"MCP Servers",
+					[
+						currentTheme().fg("muted", "No MCP servers configured."),
+						"",
+						`Use ${currentTheme().fg("accent", "/mcp add")} to add a server.`,
+					].join("\n"),
+				);
+				return;
+			}
+
+			const lines: string[] = [];
+			const runtimeOf = (name: string): string => {
+				const text = describeServerRuntime(this.ctx.mcpManager?.getServerRuntime(name));
+				return text ? currentTheme().fg("dim", ` (${text})`) : "";
+			};
+
+			// Show user-level servers
+			if (userServers.length > 0) {
+				lines.push(currentTheme().fg("accent", "User level") + currentTheme().fg("muted", ` (${userPathLabel}):`));
+				for (const name of userServers) {
+					const config = userConfig.mcpServers![name];
+					const type = config.type ?? "stdio";
+					const state =
+						config.enabled === false
+							? "inactive"
+							: (this.ctx.mcpManager?.getConnectionStatus(name) ?? "disconnected");
+					const status =
+						state === "inactive"
+							? currentTheme().fg("warning", " ◌ inactive")
+							: state === "connected"
+								? currentTheme().fg("success", " ● connected")
+								: state === "connecting"
+									? currentTheme().fg("muted", " ◌ connecting")
+									: currentTheme().fg("muted", " ○ not connected");
+					const runtime = state === "inactive" ? "" : runtimeOf(name);
+					lines.push(
+						`  ${currentTheme().fg("accent", name)}${status}${runtime} ${currentTheme().fg("dim", `[${type}]`)}`,
+					);
+				}
+				lines.push("");
+			}
+
+			// Show project-level servers
+			if (projectServers.length > 0) {
+				lines.push(
+					currentTheme().fg("accent", "Project level") + currentTheme().fg("muted", ` (${projectPathLabel}):`),
+				);
+				for (const name of projectServers) {
+					const config = projectConfig.mcpServers![name];
+					const type = config.type ?? "stdio";
+					const state =
+						config.enabled === false
+							? "inactive"
+							: (this.ctx.mcpManager?.getConnectionStatus(name) ?? "disconnected");
+					const status =
+						state === "inactive"
+							? currentTheme().fg("warning", " ◌ inactive")
+							: state === "connected"
+								? currentTheme().fg("success", " ● connected")
+								: state === "connecting"
+									? currentTheme().fg("muted", " ◌ connecting")
+									: currentTheme().fg("muted", " ○ not connected");
+					const runtime = state === "inactive" ? "" : runtimeOf(name);
+					lines.push(
+						`  ${currentTheme().fg("accent", name)}${status}${runtime} ${currentTheme().fg("dim", `[${type}]`)}`,
+					);
+				}
+				lines.push("");
+			}
+
+			// Show discovered servers (from .claude/.mcp.json, .codex/config.toml, opencode.json, etc.)
+			if (discoveredServers.length > 0) {
+				for (const { providerName, shortPath, items: entries } of groupBySource(discoveredServers, e => e.source)) {
+					lines.push(currentTheme().fg("accent", providerName) + currentTheme().fg("muted", ` (${shortPath}):`));
+					for (const { name } of entries) {
+						const state = this.ctx.mcpManager!.getConnectionStatus(name);
+						const status =
+							state === "connected"
+								? currentTheme().fg("success", " ● connected")
+								: state === "connecting"
+									? currentTheme().fg("muted", " ◌ connecting")
+									: currentTheme().fg("muted", " ○ not connected");
+						lines.push(`  ${currentTheme().fg("accent", name)}${status}${runtimeOf(name)}`);
+					}
+					lines.push("");
+				}
+			}
+
+			// Show servers disabled via /mcp disable (from third-party configs)
+			const relevantDisabled = [...disabledServerNames].filter(n => !configServerNames.has(n));
+			if (relevantDisabled.length > 0) {
+				lines.push(currentTheme().fg("accent", "Disabled") + currentTheme().fg("muted", " (discovered servers):"));
+				for (const name of relevantDisabled) {
+					lines.push(`  ${currentTheme().fg("accent", name)}${currentTheme().fg("warning", " ◌ disabled")}`);
+				}
+				lines.push("");
+			}
+
+			// Show servers a built-in transform left unconnected, with the way back
+			if (builtinDrops?.size) {
+				lines.push(
+					currentTheme().fg("accent", "Replaced by built-ins") +
+						currentTheme().fg("muted", " (/mcp enable <name> connects one anyway):"),
+				);
+				for (const [name, drop] of builtinDrops) {
+					const detail = `${drop.reason} (${shortenPath(drop.source.path)})`;
+					lines.push(
+						`  ${currentTheme().fg("accent", name)}${currentTheme().fg("warning", " ◌ replaced:")} ${currentTheme().fg("dim", detail)}`,
+					);
+				}
+				lines.push("");
+			}
+			this.#showReport("Configured MCP Servers", lines.join("\n"));
+		} catch (error) {
+			this.ctx.showError(`Failed to list servers: ${error instanceof Error ? error.message : String(error)}`);
+		}
+	}
+
+	/**
+	 * Handle /mcp remove <name> - Remove a server
+	 */
+	async #handleRemove(text: string): Promise<void> {
+		const match = text.match(/^\/mcp\s+(?:remove|rm)\b\s*(.*)$/i);
+		const rest = match?.[1]?.trim() ?? "";
+		const parsed = parseRemoveArgs(rest);
+		if (!parsed.ok) {
+			this.ctx.showError(parsed.error);
+			return;
+		}
+		const { name, scope } = parsed.value;
+
+		if (!name) {
+			this.ctx.showError("Server name required. Usage: /mcp remove <name> [--scope project|user]");
+			return;
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 		}
 
 		const builtinDrops = manager?.getBuiltinDrops();

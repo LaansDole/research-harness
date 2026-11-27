@@ -5,9 +5,14 @@
  * and Copilot once `enabledProviders` (or a legacy `skills|commands.enable*User` toggle, or
  * `CLAUDE_CONFIG_DIR`) opted in; it reads only their project-level config now. On the first
  * interactive launch after that change, a user who had opted in sees, per tool, what they
+<<<<<<< HEAD
  * were inheriting and may symlink or copy it into the agent dir. A marker file in omp's state
  * dir (the agent dir unless XDG relocates it) records that the offer ran; users who never
  * opted in never see it.
+=======
+ * were inheriting and may symlink or copy it into the agent dir. A marker file in the agent
+ * dir records that the offer ran; users who never opted in never see it.
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
  *
  * @example
  * const tools = await pendingForeignConfigMigration([settings.getGlobalSettings(), settings.getProjectSettings()]);
@@ -16,6 +21,7 @@
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
+<<<<<<< HEAD
 import {
 	errorMessage,
 	getAgentDir,
@@ -25,6 +31,9 @@ import {
 	isRecord,
 	sanitizeText,
 } from "@oh-my-pi/pi-utils";
+=======
+import { errorMessage, getAgentDir, getMCPConfigPath, isEnoent, isRecord, sanitizeText } from "@oh-my-pi/pi-utils";
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 import { JSONC } from "bun";
 import { resolveClaudePaths } from "../config/claude-paths";
 import type { RawSettings } from "../config/settings";
@@ -34,6 +43,12 @@ import { shortenPath } from "../utils/render-utils";
 import { replaceTabs } from "../utils/text-width";
 import type { InteractiveModeContext } from "./types";
 
+<<<<<<< HEAD
+=======
+/** Agent-dir marker: the offer ran, whatever the answers were. */
+const MARKER_FILE = "foreign-config-reviewed";
+
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 /** Provider ids whose `~/` config `enabledProviders` opted into; `*` and `all` meant every one. */
 const FOREIGN_PROVIDERS = ["claude", "claude-plugins", "codex", "opencode", "cursor", "windsurf", "github"];
 
@@ -45,6 +60,7 @@ const LEGACY_TOGGLES = [
 	"commands.enableOpencodeUser",
 ];
 
+<<<<<<< HEAD
 /** Names listed per kind before the offer collapses the rest into a count. */
 const MAX_LISTED = 8;
 
@@ -57,6 +73,10 @@ const KIND_HEADINGS: ReadonlyArray<readonly [InheritedItem["kind"], string]> = [
 	["rule", "Rules"],
 	["mcp", "MCP servers"],
 ];
+=======
+/** Rows listed per tool before the offer collapses the rest into a count. */
+const MAX_LISTED = 12;
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -228,9 +248,13 @@ function providerIds(value: unknown): string[] {
 /**
  * The foreign tools whose `~/` config these settings layers had omp read, limited to the
  * sources they admitted; empty once the offer ran (marker present) or when nothing was
+<<<<<<< HEAD
  * opted into. Resolving the marker copies a pre-XDG agent-dir marker into XDG state, so
  * a finished review survives enabling XDG. Called at interactive startup with the raw
  * global and project layers.
+=======
+ * opted into. Called at interactive startup with the raw global and project layers.
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
  */
 export async function pendingForeignConfigMigration(
 	layers: readonly RawSettings[],
@@ -261,7 +285,11 @@ export async function pendingForeignConfigMigration(
 		if (sources.length > 0) tools.push({ label: layout.label, root: layout.root, sources });
 	}
 	if (tools.length === 0) return tools;
+<<<<<<< HEAD
 	return (await Bun.file(getForeignConfigReviewedPath(where.agentDir)).exists()) ? [] : tools;
+=======
+	return (await Bun.file(path.join(where.agentDir ?? getAgentDir(), MARKER_FILE)).exists()) ? [] : tools;
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 }
 
 async function isFile(filePath: string): Promise<boolean> {
@@ -461,6 +489,7 @@ function display(text: string): string {
 function describe(found: InheritedConfig, agentDir: string): string {
 	const lines = [`omp no longer reads ${found.tool.label} config from ${shortenPath(found.tool.root)}.`];
 	if (found.items.length > 0) {
+<<<<<<< HEAD
 		// One line per kind: column padding only lines up in monospace, and Tern draws dialogs proportionally.
 		lines.push("You were inheriting:");
 		for (const [kind, heading] of KIND_HEADINGS) {
@@ -469,6 +498,11 @@ function describe(found: InheritedConfig, agentDir: string): string {
 			const more = names.length > MAX_LISTED ? `, … and ${names.length - MAX_LISTED} more` : "";
 			lines.push(`• ${heading}: ${names.slice(0, MAX_LISTED).join(", ")}${more}`);
 		}
+=======
+		lines.push("You were inheriting:");
+		for (const item of found.items.slice(0, MAX_LISTED)) lines.push(`  ${item.kind.padEnd(8)} ${display(item.name)}`);
+		if (found.items.length > MAX_LISTED) lines.push(`  … and ${found.items.length - MAX_LISTED} more`);
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 	}
 	for (const note of found.notes) lines.push(display(note));
 	if (found.items.length > 0) lines.push(`Keep them in ${shortenPath(agentDir)}?`);
@@ -504,6 +538,10 @@ export async function offerForeignConfigMigration(
 			ctx.showWarning(`Not kept from ${found.tool.label}:\n${result.skipped.map(display).join("\n")}`);
 		}
 	}
+<<<<<<< HEAD
 	await Bun.write(getForeignConfigReviewedPath(agentDir), `${new Date().toISOString()}\n`);
+=======
+	await Bun.write(path.join(agentDir, MARKER_FILE), `${new Date().toISOString()}\n`);
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 	if (keptFiles) await ctx.session.refreshSkillsAndCommands();
 }

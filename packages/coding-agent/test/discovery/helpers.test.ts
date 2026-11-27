@@ -51,8 +51,20 @@ describe("loadFilesFromDir recursion", () => {
 
 	beforeEach(async () => {
 		clearCache();
+<<<<<<< HEAD
 		tmp = TempDir.createSync("@pi-loadfiles-recursion-");
 		await writeFiles(tmp.path(), { "my-tool.ts": "export default () => ({});\n", [asset]: "window.matchMedia;\n" });
+=======
+		tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "pi-loadfiles-recursion-"));
+		ctx = { cwd: tempDir, home: tempDir, repoRoot: tempDir };
+		// Top-level tool plus a Python-venv-style frontend asset nested below it,
+		// mirroring the tools/mineru/Lib/site-packages layout from #8552.
+		write("my-tool.ts", "export default () => ({});\n");
+		write(
+			path.join("mineru", "Lib", "site-packages", "gradio", "assets", "svelte", "media-query-D37ajmZt.js"),
+			"window.matchMedia;\n",
+		);
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 	});
 
 	afterEach(() => {

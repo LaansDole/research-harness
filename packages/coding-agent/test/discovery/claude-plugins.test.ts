@@ -1,12 +1,26 @@
 import { describe, expect, test, vi } from "bun:test";
 import * as path from "node:path";
+<<<<<<< HEAD
 import { loadCapability } from "@oh-my-pi/pi-coding-agent/capability";
 import type { MCPServer } from "@oh-my-pi/pi-coding-agent/capability/mcp";
+=======
+import { clearCache as clearFsCache } from "@oh-my-pi/pi-coding-agent/capability/fs";
+import { enableProvider, loadCapability } from "@oh-my-pi/pi-coding-agent/capability";
+import {
+	clearClaudePluginRootsCache,
+	listClaudePluginRoots,
+	parseClaudePluginsRegistry,
+} from "@oh-my-pi/pi-coding-agent/discovery/helpers";
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 import type { Skill } from "@oh-my-pi/pi-coding-agent/capability/skill";
 import { listClaudePluginRoots, parseClaudePluginsRegistry } from "@oh-my-pi/pi-coding-agent/discovery/helpers";
 import { loadSkillPromptBody, loadSkills } from "@oh-my-pi/pi-coding-agent/extensibility/skills";
 import { loadSlashCommands } from "@oh-my-pi/pi-coding-agent/extensibility/slash-commands";
+<<<<<<< HEAD
 import { logger } from "@oh-my-pi/pi-utils";
+=======
+import { __resetDirsFromEnvForTests, logger, removeWithRetries, setAgentDir } from "@oh-my-pi/pi-utils";
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 import "@oh-my-pi/pi-coding-agent/discovery/claude-plugins";
 import {
 	clearDiscoveryCaches,
@@ -30,26 +44,98 @@ test.each([
 });
 
 describe("listClaudePluginRoots", () => {
+<<<<<<< HEAD
 	const ctx = useTempHome("claude-plugins-test-");
+=======
+	let tempDir: string;
+	let testAgentDir: string;
+	let originalHome: string | undefined;
+	let originalAgentDirEnv: string | undefined;
+	let originalOmpProfileEnv: string | undefined;
+	let originalPiProfileEnv: string | undefined;
+
+	beforeEach(async () => {
+		clearClaudePluginRootsCache();
+		clearFsCache();
+		originalHome = process.env.HOME;
+		originalAgentDirEnv = process.env.PI_CODING_AGENT_DIR;
+		originalOmpProfileEnv = process.env.OMP_PROFILE;
+		originalPiProfileEnv = process.env.PI_PROFILE;
+		tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "claude-plugins-test-"));
+		testAgentDir = await fs.mkdtemp(path.join(os.tmpdir(), "claude-plugins-test-agent-"));
+		process.env.HOME = tempDir;
+		vi.spyOn(os, "homedir").mockReturnValue(tempDir);
+		// Point the agent dir at a temp dir so user-scope discovery (native MCP
+		// config, skills, etc.) cannot read the real ~/.omp/agent profile.
+		setAgentDir(testAgentDir);
+		enableProvider("claude-plugins");
+	});
+
+	afterEach(async () => {
+		clearClaudePluginRootsCache();
+		clearFsCache();
+		vi.restoreAllMocks();
+		// setAgentDir() clears the profile env vars and snapshots the agent dir,
+		// so restore every env var it can touch before rebuilding the resolver.
+		restoreEnvValue("HOME", originalHome);
+		restoreEnvValue("OMP_PROFILE", originalOmpProfileEnv);
+		restoreEnvValue("PI_PROFILE", originalPiProfileEnv);
+		restoreEnvValue("PI_CODING_AGENT_DIR", originalAgentDirEnv);
+		enableProvider("claude-plugins");
+		__resetDirsFromEnvForTests();
+		await removeWithRetries(tempDir);
+		await removeWithRetries(testAgentDir);
+	});
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 
 	test("returns empty roots when no registry file exists", async () => {
 		expect(await listClaudePluginRoots(ctx.home)).toEqual({ roots: [], warnings: [] });
 	});
 
+<<<<<<< HEAD
 	test("logs registry warnings once per cached computation, including concurrent callers", async () => {
 		const registryPath = path.join(ctx.home, ".omp", "plugins", "installed_plugins.json");
 		await Bun.write(registryPath, "not json");
+=======
+	test("logs registry warnings once per cached computation", async () => {
+		const pluginsDir = path.join(tempDir, ".omp", "plugins");
+		await fs.mkdir(pluginsDir, { recursive: true });
+		const registryPath = path.join(pluginsDir, "installed_plugins.json");
+		await fs.writeFile(registryPath, "not json");
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 		const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
 
 		const results = await Promise.all([1, 2, 3].map(() => listClaudePluginRoots(ctx.home)));
 		const later = await listClaudePluginRoots(ctx.home);
 
+<<<<<<< HEAD
+=======
+		expect(first.warnings).toEqual([`Failed to parse OMP plugin registry: ${registryPath}`]);
+		expect(second).toBe(first);
+		expect(warnSpy.mock.calls.filter(([message]) => message === first.warnings[0])).toHaveLength(1);
+	});
+
+	test("logs registry warnings once for concurrent callers", async () => {
+		const pluginsDir = path.join(tempDir, ".omp", "plugins");
+		await fs.mkdir(pluginsDir, { recursive: true });
+		const registryPath = path.join(pluginsDir, "installed_plugins.json");
+		await fs.writeFile(registryPath, "not json");
+		const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
+
+		const results = await Promise.all([
+			listClaudePluginRoots(tempDir),
+			listClaudePluginRoots(tempDir),
+			listClaudePluginRoots(tempDir),
+		]);
+
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 		const message = `Failed to parse OMP plugin registry: ${registryPath}`;
 		for (const result of results) expect(result.warnings).toEqual([message]);
 		expect(later).toBe(results[0]);
 		expect(warnSpy.mock.calls.filter(([m]) => m === message)).toHaveLength(1);
 	});
 
+<<<<<<< HEAD
 	test("parses every entry per plugin ID, defaults scope, and warns on malformed entries", async () => {
 		await writeRegistry(ctx.home, {
 			"multi@market": [
@@ -59,8 +145,42 @@ describe("listClaudePluginRoots", () => {
 			"no-scope@market": [{ installPath: "/path/to/no-scope", version: "1.0.0" }],
 			"invalid-no-at-symbol": "/path/to/invalid",
 			"no-path@market": [{ scope: "user", version: "1.0.0" }],
+=======
+	test("parses plugin with user scope", async () => {
+		const pluginsDir = path.join(tempDir, ".omp", "plugins");
+		await fs.mkdir(pluginsDir, { recursive: true });
+
+		const registry = {
+			version: 2,
+			plugins: {
+				"test-plugin@test-market": [
+					{
+						scope: "user",
+						installPath: "/path/to/test-plugin",
+						version: "1.0.0",
+						installedAt: "2025-01-01T00:00:00Z",
+						lastUpdated: "2025-01-01T00:00:00Z",
+					},
+				],
+			},
+		};
+
+		await fs.writeFile(path.join(pluginsDir, "installed_plugins.json"), JSON.stringify(registry));
+
+		const result = await listClaudePluginRoots(tempDir);
+		expect(result.roots).toHaveLength(1);
+		expect(result.roots[0]).toEqual({
+			id: "test-plugin@test-market",
+			marketplace: "test-market",
+			plugin: "test-plugin",
+			version: "1.0.0",
+			path: "/path/to/test-plugin",
+			scope: "user",
+			origin: "omp",
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 		});
 
+<<<<<<< HEAD
 		const { roots, warnings } = await listClaudePluginRoots(ctx.home, ctx.home);
 		expect(roots).toEqual([
 			{
@@ -93,6 +213,183 @@ describe("listClaudePluginRoots", () => {
 
 		clearDiscoveryCaches();
 		expect((await listClaudePluginRoots(ctx.home)).roots).toHaveLength(2);
+=======
+	test("handles multiple entries per plugin ID", async () => {
+		const pluginsDir = path.join(tempDir, ".omp", "plugins");
+		await fs.mkdir(pluginsDir, { recursive: true });
+
+		const registry = {
+			version: 2,
+			plugins: {
+				"multi-plugin@market": [
+					{
+						scope: "user",
+						installPath: "/path/to/v2",
+						version: "2.0.0",
+						installedAt: "2025-01-02T00:00:00Z",
+						lastUpdated: "2025-01-02T00:00:00Z",
+					},
+					{
+						scope: "project",
+						installPath: "/path/to/v1",
+						version: "1.0.0",
+						installedAt: "2025-01-01T00:00:00Z",
+						lastUpdated: "2025-01-01T00:00:00Z",
+					},
+				],
+			},
+		};
+
+		await fs.writeFile(path.join(pluginsDir, "installed_plugins.json"), JSON.stringify(registry));
+
+		const result = await listClaudePluginRoots(tempDir, tempDir);
+		// Should return both entries, not just the first one
+		expect(result.roots).toHaveLength(2);
+		expect(result.roots[0].version).toBe("2.0.0");
+		expect(result.roots[0].scope).toBe("user");
+		expect(result.roots[1].version).toBe("1.0.0");
+		expect(result.roots[1].scope).toBe("project");
+	});
+
+	test("warns on invalid plugin ID format", async () => {
+		const pluginsDir = path.join(tempDir, ".omp", "plugins");
+		await fs.mkdir(pluginsDir, { recursive: true });
+
+		const registry = {
+			version: 2,
+			plugins: {
+				"invalid-no-at-symbol": [
+					{
+						scope: "user",
+						installPath: "/path/to/invalid",
+						version: "1.0.0",
+						installedAt: "2025-01-01T00:00:00Z",
+						lastUpdated: "2025-01-01T00:00:00Z",
+					},
+				],
+			},
+		};
+
+		await fs.writeFile(path.join(pluginsDir, "installed_plugins.json"), JSON.stringify(registry));
+
+		const result = await listClaudePluginRoots(tempDir);
+		expect(result.roots).toHaveLength(0);
+		expect(result.warnings).toHaveLength(1);
+		expect(result.warnings[0]).toContain("Invalid plugin ID format");
+	});
+
+	test("warns on entry without installPath", async () => {
+		const pluginsDir = path.join(tempDir, ".omp", "plugins");
+		await fs.mkdir(pluginsDir, { recursive: true });
+
+		const registry = {
+			version: 2,
+			plugins: {
+				"no-path@market": [
+					{
+						scope: "user",
+						version: "1.0.0",
+						installedAt: "2025-01-01T00:00:00Z",
+						lastUpdated: "2025-01-01T00:00:00Z",
+					},
+				],
+			},
+		};
+
+		await fs.writeFile(path.join(pluginsDir, "installed_plugins.json"), JSON.stringify(registry));
+
+		const result = await listClaudePluginRoots(tempDir);
+		expect(result.roots).toHaveLength(0);
+		expect(result.warnings).toHaveLength(1);
+		expect(result.warnings[0]).toContain("has no installPath");
+	});
+
+	test("caches results for same home directory", async () => {
+		const pluginsDir = path.join(tempDir, ".omp", "plugins");
+		await fs.mkdir(pluginsDir, { recursive: true });
+
+		const registry: {
+			version: number;
+			plugins: Record<
+				string,
+				Array<{ scope: string; installPath: string; version: string; installedAt: string; lastUpdated: string }>
+			>;
+		} = {
+			version: 2,
+			plugins: {
+				"cached-plugin@market": [
+					{
+						scope: "user",
+						installPath: "/path/to/cached",
+						version: "1.0.0",
+						installedAt: "2025-01-01T00:00:00Z",
+						lastUpdated: "2025-01-01T00:00:00Z",
+					},
+				],
+			},
+		};
+
+		await fs.writeFile(path.join(pluginsDir, "installed_plugins.json"), JSON.stringify(registry));
+
+		// First call
+		const result1 = await listClaudePluginRoots(tempDir);
+		expect(result1.roots).toHaveLength(1);
+
+		// Modify the file
+		registry.plugins["new-plugin@market"] = [
+			{
+				scope: "user",
+				installPath: "/path/to/new",
+				version: "1.0.0",
+				installedAt: "2025-01-01T00:00:00Z",
+				lastUpdated: "2025-01-01T00:00:00Z",
+			},
+		];
+		await fs.writeFile(path.join(pluginsDir, "installed_plugins.json"), JSON.stringify(registry));
+
+		// Second call should return cached result (still 1 plugin)
+		const result2 = await listClaudePluginRoots(tempDir);
+		expect(result2.roots).toHaveLength(1);
+
+		// After clearing cache, should see new plugin
+		clearClaudePluginRootsCache();
+		clearFsCache(); // Also clear fs cache so the file is re-read
+		const result3 = await listClaudePluginRoots(tempDir);
+		expect(result3.roots).toHaveLength(2);
+	});
+
+	test("isolates cached plugin roots by home", async () => {
+		const firstHome = path.join(tempDir, "first-home");
+		const secondHome = path.join(tempDir, "second-home");
+		for (const [home, pluginId] of [
+			[firstHome, "first@market"],
+			[secondHome, "second@market"],
+		] as const) {
+			const pluginsDir = path.join(home, ".omp", "plugins");
+			await fs.mkdir(pluginsDir, { recursive: true });
+			await fs.writeFile(
+				path.join(pluginsDir, "installed_plugins.json"),
+				JSON.stringify({
+					version: 2,
+					plugins: {
+						[pluginId]: [
+							{
+								scope: "user",
+								installPath: `/path/to/${pluginId.split("@")[0]}`,
+								version: "1.0.0",
+							},
+						],
+					},
+				}),
+			);
+		}
+
+		const first = await listClaudePluginRoots(firstHome);
+		const second = await listClaudePluginRoots(secondHome);
+
+		expect(first.roots.map(root => root.id)).toEqual(["first@market"]);
+		expect(second.roots.map(root => root.id)).toEqual(["second@market"]);
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 	});
 
 	test("derives the namespace from the plugin name, not the Claude cache version segment (#12151)", async () => {
@@ -117,6 +414,7 @@ describe("listClaudePluginRoots", () => {
 	});
 
 	test("ignores Claude Code's own plugin registry", async () => {
+<<<<<<< HEAD
 		const ompPlugin = path.join(ctx.home, "plugins", "omp-owned");
 		const claudePlugin = path.join(ctx.home, "plugins", "claude-owned");
 		await writeFiles(ctx.home, {
@@ -126,15 +424,147 @@ describe("listClaudePluginRoots", () => {
 				version: 2,
 				plugins: { "claude-owned@market": [{ scope: "user", installPath: claudePlugin, version: "1.0.0" }] },
 			}),
+=======
+		const ompPluginPath = path.join(tempDir, "plugins", "omp-owned");
+		const claudePluginPath = path.join(tempDir, "plugins", "claude-owned");
+		const ompRegistryPath = path.join(tempDir, ".omp", "plugins", "installed_plugins.json");
+		const claudeRegistryPath = path.join(tempDir, ".claude", "plugins", "installed_plugins.json");
+		await Promise.all([
+			fs.mkdir(path.join(ompPluginPath, "skills", "omp-demo"), { recursive: true }),
+			fs.mkdir(path.join(claudePluginPath, "skills", "claude-demo"), { recursive: true }),
+			fs.mkdir(path.dirname(ompRegistryPath), { recursive: true }),
+			fs.mkdir(path.dirname(claudeRegistryPath), { recursive: true }),
+		]);
+		await Promise.all([
+			fs.writeFile(
+				path.join(ompPluginPath, "skills", "omp-demo", "SKILL.md"),
+				"---\nname: omp-demo\ndescription: OMP skill\n---\nBody\n",
+			),
+			fs.writeFile(
+				path.join(claudePluginPath, "skills", "claude-demo", "SKILL.md"),
+				"---\nname: claude-demo\ndescription: Claude skill\n---\nBody\n",
+			),
+			fs.writeFile(
+				ompRegistryPath,
+				JSON.stringify({
+					version: 2,
+					plugins: {
+						"omp-owned@market": [{ scope: "user", installPath: ompPluginPath, version: "1.0.0" }],
+					},
+				}),
+			),
+			fs.writeFile(
+				claudeRegistryPath,
+				JSON.stringify({
+					version: 2,
+					plugins: {
+						"claude-owned@market": [{ scope: "user", installPath: claudePluginPath, version: "1.0.0" }],
+					},
+				}),
+			),
+		]);
+
+		const roots = await listClaudePluginRoots(tempDir, tempDir);
+		expect(roots.roots.map(root => root.id)).toEqual(["omp-owned@market"]);
+
+		const result = await loadCapability<Skill>("skills", { cwd: tempDir });
+		expect(result.all.find(skill => skill.name === "omp-demo")?._source.provider).toBe("claude-plugins");
+		expect(result.all.find(skill => skill.name === "claude-demo")).toBeUndefined();
+	});
+
+	for (const catalogDir of [".claude-plugin", ".omp-plugin"]) {
+		test(`marketplace-root ${catalogDir} entry limits shared skills to declared paths`, async () => {
+			const pluginPath = path.join(tempDir, "plugins", "anthropic-skills");
+			const registryPath = path.join(tempDir, ".omp", "plugins", "installed_plugins.json");
+			await Promise.all([
+				fs.mkdir(path.join(pluginPath, "skills", "xlsx"), { recursive: true }),
+				fs.mkdir(path.join(pluginPath, "skills", "skill-creator"), { recursive: true }),
+				fs.mkdir(path.dirname(registryPath), { recursive: true }),
+				fs.mkdir(path.join(pluginPath, catalogDir), { recursive: true }),
+			]);
+			await Promise.all([
+				fs.writeFile(
+					path.join(pluginPath, "skills", "xlsx", "SKILL.md"),
+					"---\nname: xlsx\ndescription: Spreadsheet skill\n---\nBody\n",
+				),
+				fs.writeFile(
+					path.join(pluginPath, "skills", "skill-creator", "SKILL.md"),
+					"---\nname: skill-creator\ndescription: Skill creation skill\n---\nBody\n",
+				),
+				fs.writeFile(
+					path.join(pluginPath, catalogDir, "marketplace.json"),
+					JSON.stringify({
+						name: "anthropic-agent-skills",
+						owner: { name: "Anthropic" },
+						plugins: [
+							{
+								name: "document-skills",
+								source: "./",
+								strict: false,
+								skills: ["./skills/xlsx"],
+							},
+							{
+								name: "example-skills",
+								source: "./",
+								strict: false,
+								skills: ["./skills/skill-creator"],
+							},
+						],
+					}),
+				),
+				fs.writeFile(
+					registryPath,
+					JSON.stringify({
+						version: 2,
+						plugins: {
+							"document-skills@anthropic-agent-skills": [
+								{ scope: "user", installPath: pluginPath, version: "1.0.0" },
+							],
+						},
+					}),
+				),
+			]);
+
+			const result = await loadCapability<Skill>("skills", { cwd: tempDir });
+
+			expect(result.all.find(skill => skill.name === "xlsx")).toBeDefined();
+			expect(result.all.find(skill => skill.name === "skill-creator")).toBeUndefined();
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 		});
 		await writeRegistry(ctx.home, { "omp-owned@market": ompPlugin });
 
+<<<<<<< HEAD
 		expect((await listClaudePluginRoots(ctx.home, ctx.home)).roots.map(root => root.id)).toEqual([
 			"omp-owned@market",
 		]);
 		const skills = await loadCapability<Skill>("skills", { cwd: ctx.home });
 		expect(skills.all.find(skill => skill.name === "omp-demo")?._source.provider).toBe("claude-plugins");
 		expect(skills.all.find(skill => skill.name === "claude-demo")).toBeUndefined();
+=======
+	test("defaults scope to user when not specified", async () => {
+		const pluginsDir = path.join(tempDir, ".omp", "plugins");
+		await fs.mkdir(pluginsDir, { recursive: true });
+
+		const registry = {
+			version: 2,
+			plugins: {
+				"no-scope@market": [
+					{
+						installPath: "/path/to/no-scope",
+						version: "1.0.0",
+						installedAt: "2025-01-01T00:00:00Z",
+						lastUpdated: "2025-01-01T00:00:00Z",
+					},
+				],
+			},
+		};
+
+		await fs.writeFile(path.join(pluginsDir, "installed_plugins.json"), JSON.stringify(registry));
+
+		const result = await listClaudePluginRoots(tempDir);
+		expect(result.roots).toHaveLength(1);
+		expect(result.roots[0].scope).toBe("user");
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 	});
 
 	test.each([".claude-plugin", ".omp-plugin"])(

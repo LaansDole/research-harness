@@ -63,8 +63,16 @@ describe("legacy pi SettingsManager shim (issue #10397)", () => {
 			undefined,
 			sdkSettings,
 		);
+<<<<<<< HEAD
 		return { runner, sdkSettings, singleton, [Symbol.dispose]: () => authStorage.close() };
 	}
+=======
+		fs.mkdirSync(getProjectAgentDir(projectDir), { recursive: true });
+		await Bun.write(
+			path.join(getProjectAgentDir(projectDir), "settings.json"),
+			JSON.stringify({ piVim: { leader: "," } }),
+		);
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 
 	it("reads extension-namespaced keys from the global and project layers as deep clones", async () => {
 		// The typed `get(path)` cannot reach an extension's own block.
@@ -95,8 +103,23 @@ describe("legacy pi SettingsManager shim (issue #10397)", () => {
 
 	it("resolves settings by requested cwd instead of leaking another session's singleton", async () => {
 		const projectB = tempDir.join("project-b");
+<<<<<<< HEAD
 		await writeProject(projectDir, { piVim: { session: "a" } });
 		await writeProject(projectB, { piVim: { session: "b" } });
+=======
+		fs.mkdirSync(getProjectAgentDir(projectB), { recursive: true });
+		fs.mkdirSync(getProjectAgentDir(projectDir), { recursive: true });
+		fs.mkdirSync(getProjectAgentDir(projectB), { recursive: true });
+		await Bun.write(
+			path.join(getProjectAgentDir(projectDir), "settings.json"),
+			JSON.stringify({ piVim: { session: "a" } }),
+		);
+		await Bun.write(
+			path.join(getProjectAgentDir(projectB), "settings.json"),
+			JSON.stringify({ piVim: { session: "b" } }),
+		);
+
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 		const singleton = await Settings.init({ cwd: projectDir, agentDir });
 		const sessionB = await Settings.loadIsolated({ cwd: projectB, agentDir });
 
@@ -105,6 +128,7 @@ describe("legacy pi SettingsManager shim (issue #10397)", () => {
 		expect(SettingsManager.create(projectB).getProjectSettings().piVim).toEqual({ session: "b" });
 	});
 
+<<<<<<< HEAD
 	it("uses the active session settings in event handlers when same-cwd sessions differ", async () => {
 		await writeGlobal(agentDir, {
 			piVim: { session: "default" },
@@ -112,6 +136,36 @@ describe("legacy pi SettingsManager shim (issue #10397)", () => {
 			shellCommandPrefix: "export OTHER=1",
 		});
 		await writeProject(projectDir, { shellCommandPrefix: "export PROJECT=1" });
+=======
+	it("uses the active session settings when same-cwd sessions have different managers", async () => {
+		const sdkAgentDir = tempDir.join("sdk-agent");
+		fs.mkdirSync(sdkAgentDir, { recursive: true });
+		await Bun.write(
+			path.join(agentDir, "config.yml"),
+			YAML.stringify({ piVim: { session: "default" }, shellPath: "/bin/sh", shellCommandPrefix: "export OTHER=1" }),
+		);
+		await Bun.write(
+			path.join(sdkAgentDir, "config.yml"),
+			YAML.stringify({
+				piVim: { session: "sdk" },
+				shellPath: "~/.local/bin/bash",
+				shellCommandPrefix: "export GLOBAL=1",
+			}),
+		);
+		fs.mkdirSync(getProjectAgentDir(projectDir), { recursive: true });
+		await Bun.write(
+			path.join(getProjectAgentDir(projectDir), "settings.json"),
+			JSON.stringify({ shellCommandPrefix: "export PROJECT=1" }),
+		);
+
+		// Construct the explicit SDK instance first, then the same-cwd singleton.
+		// Outside active extension execution the singleton is therefore the newest
+		// matching fallback — exactly the leak this regression must distinguish.
+		const sdkSettings = await Settings.loadIsolated({ cwd: projectDir, agentDir: sdkAgentDir });
+		const singleton = await Settings.init({ cwd: projectDir, agentDir });
+		expect<Settings>(SettingsManager.create(projectDir)).toBe(singleton);
+
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 		let observed: Settings | undefined;
 		let shell: [string | undefined, string | undefined] | undefined;
 		using scoped = await scopedRunner(

@@ -16,6 +16,7 @@ import { loadAllExtensions } from "@oh-my-pi/pi-coding-agent/modes/components/ex
 import { useTempHome, writeFiles } from "../helpers/tcodingagen30-discovery-plugins";
 
 describe("disabledExtensions runtime filtering", () => {
+<<<<<<< HEAD
 	const ctx = useTempHome("omp-disabled-ext-home-");
 	let project = "";
 	const loadContextFiles = (includeDisabled?: boolean) =>
@@ -39,9 +40,44 @@ describe("disabledExtensions runtime filtering", () => {
 		await Bun.write(path.join(project, ".omp", "AGENTS.md"), "# project instructions\n");
 		const overrides = { disabledExtensions: ["context-file:project:AGENTS.md"] };
 		initializeWithSettings(await Settings.init({ inMemory: true, cwd: project, overrides }));
+=======
+	let tempDir = "";
+	let tempHomeDir = "";
+	let originalHome: string | undefined;
+	let originalAgentDirEnv: string | undefined;
+	let originalOmpProfileEnv: string | undefined;
+	let originalPiProfileEnv: string | undefined;
+	let originalUserProfile: string | undefined;
+
+	beforeEach(async () => {
+		resetSettingsForTest();
+		originalAgentDirEnv = process.env.PI_CODING_AGENT_DIR;
+		originalOmpProfileEnv = process.env.OMP_PROFILE;
+		originalPiProfileEnv = process.env.PI_PROFILE;
+		originalHome = process.env.HOME;
+		originalUserProfile = process.env.USERPROFILE;
+		tempHomeDir = await fs.mkdtemp(path.join(os.tmpdir(), "omp-disabled-ext-home-"));
+		process.env.HOME = tempHomeDir;
+		process.env.USERPROFILE = tempHomeDir;
+		vi.spyOn(os, "homedir").mockReturnValue(tempHomeDir);
+		setAgentDir(path.join(tempHomeDir, ".omp", "agent"));
+		tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "omp-disabled-ext-"));
+		await fs.mkdir(path.join(tempDir, ".omp"), { recursive: true });
+		await fs.writeFile(path.join(tempDir, ".omp", "AGENTS.md"), "# project instructions\n");
+
+		const settings = await Settings.init({
+			inMemory: true,
+			cwd: tempDir,
+			overrides: {
+				disabledExtensions: ["context-file:project:AGENTS.md"],
+			},
+		});
+		initializeWithSettings(settings);
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 	});
 	afterEach(resetSettingsForTest);
 
+<<<<<<< HEAD
 	test("hides disabled context files from runtime loads unless includeDisabled", async () => {
 		expect((await loadContextFiles()).items).toHaveLength(0);
 		const dashboard = await loadContextFiles(true);
@@ -50,6 +86,66 @@ describe("disabledExtensions runtime filtering", () => {
 
 	test("keeps the runtime context winner active in the dashboard when its competitor is disabled", async () => {
 		await useClaudeCompetitor();
+=======
+	afterEach(async () => {
+		resetSettingsForTest();
+		vi.restoreAllMocks();
+		restoreEnvValue("HOME", originalHome);
+		restoreEnvValue("OMP_PROFILE", originalOmpProfileEnv);
+		restoreEnvValue("PI_PROFILE", originalPiProfileEnv);
+		restoreEnvValue("PI_CODING_AGENT_DIR", originalAgentDirEnv);
+		restoreEnvValue("USERPROFILE", originalUserProfile);
+		__resetDirsFromEnvForTests();
+		await removeWithRetries(tempHomeDir);
+		await removeWithRetries(tempDir);
+	});
+
+	test("hides disabled context files from runtime loads by default", async () => {
+		const result = await loadCapability<ContextFile>(contextFileCapability.id, { cwd: tempDir });
+
+		expect(result.items).toHaveLength(0);
+	});
+
+	test("can include disabled context files for dashboard-style loads", async () => {
+		const result = await loadCapability<ContextFile>(contextFileCapability.id, {
+			cwd: tempDir,
+			includeDisabled: true,
+		});
+
+		expect(result.items).toHaveLength(1);
+		expect(path.basename(result.items[0]!.path)).toBe("AGENTS.md");
+	});
+
+	test("keeps the runtime context winner active in the dashboard when its competitor is disabled", async () => {
+		await fs.rm(path.join(tempDir, ".omp", "AGENTS.md"));
+		await fs.writeFile(path.join(tempDir, "AGENTS.md"), "# active project instructions\n");
+		await fs.mkdir(path.join(tempDir, ".claude"), { recursive: true });
+		await fs.writeFile(path.join(tempDir, ".claude", "CLAUDE.md"), "# disabled project instructions\n");
+
+		const disabledExtensions = ["context-file:project:CLAUDE.md", "context-file:user:CLAUDE.md"];
+		const settings = Settings.isolated({ disabledExtensions });
+		initializeWithSettings(settings);
+
+		const runtime = await loadCapability<ContextFile>(contextFileCapability.id, { cwd: tempDir });
+		const dashboard = await loadAllExtensions(tempDir, disabledExtensions);
+		const agents = dashboard.find(extension => extension.path === path.join(tempDir, "AGENTS.md"));
+		const claude = dashboard.find(extension => extension.path === path.join(tempDir, ".claude", "CLAUDE.md"));
+
+		expect(runtime.items.map(file => path.basename(file.path))).toContain("AGENTS.md");
+		expect(agents?.state).toBe("active");
+		expect(claude?.state).toBe("disabled");
+	});
+
+	test("deduplicates against the caller's session-local disabled list, not global settings", async () => {
+		await fs.rm(path.join(tempDir, ".omp", "AGENTS.md"));
+		await fs.writeFile(path.join(tempDir, "AGENTS.md"), "# active project instructions\n");
+		await fs.mkdir(path.join(tempDir, ".claude"), { recursive: true });
+		await fs.writeFile(path.join(tempDir, ".claude", "CLAUDE.md"), "# session-disabled project instructions\n");
+
+		// Process-global settings disable nothing; the disablement is session-local.
+		initializeWithSettings(Settings.isolated({ disabledExtensions: [] }));
+
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 		const disabledIds = ["context-file:project:CLAUDE.md", "context-file:user:CLAUDE.md"];
 		initializeWithSettings(Settings.isolated({ disabledExtensions: disabledIds }));
 

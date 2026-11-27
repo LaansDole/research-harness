@@ -3,7 +3,10 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import "@oh-my-pi/pi-coding-agent/discovery";
+<<<<<<< HEAD
 import { CombinedAutocompleteProvider } from "@oh-my-pi/pi-coding-agent/autocomplete/autocomplete";
+=======
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 import { getWslWindowsHomeCandidate, runHostProbe } from "@oh-my-pi/pi-coding-agent/discovery/agents";
 import {
 	type LoadSkillsOptions,
@@ -37,6 +40,7 @@ const DISABLE_ALL_BUILTIN_SKILLS = {
 /** Third-party toggles off, OMP-native agents toggles left at their default (on). */
 const THIRD_PARTY_OFF = { enableClaudeProject: false, enablePiUser: false, enablePiProject: false };
 
+<<<<<<< HEAD
 /** Loads only `customDirectories`, with every built-in source off. */
 const loadCustom = (customDirectories: string[], options: LoadSkillsOptions = {}) =>
 	loadSkills({ ...DISABLE_ALL_BUILTIN_SKILLS, customDirectories, ...options });
@@ -65,6 +69,13 @@ async function copySkill(from: string, to: string): Promise<void> {
 // Every provider resolves user-level roots from `os.homedir()` and the agent dir; point both at an
 // empty temp home so real `~/.omp/plugins` and `~/.agents/skills` installs never leak in. Bun fixes
 // `os.homedir()` at process start on POSIX, so HOME alone is not enough.
+=======
+// Every provider resolves user-level roots from `os.homedir()` (HOME on POSIX,
+// USERPROFILE on Windows) and the agent dir; point both at an empty temp home
+// so real `~/.omp/plugins` and `~/.agents/skills`
+// installs never leak into these tests. On POSIX, Bun fixes `os.homedir()` at
+// process start, so setting HOME alone is not enough; spy on it as well.
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 const isolatedEnvKeys = ["HOME", "USERPROFILE", "PI_CODING_AGENT_DIR", "OMP_PROFILE", "PI_PROFILE"] as const;
 const originalEnv: Record<string, string | undefined> = Object.fromEntries(
 	isolatedEnvKeys.map(key => [key, process.env[key]]),
@@ -125,11 +136,277 @@ describe("skill discovery", () => {
 		).toEqual([]);
 	});
 
+<<<<<<< HEAD
 	it("loads customDirectories sorted, with no built-in leakage when built-ins are disabled", async () => {
 		const { skills } = await loadCustom([fixturesDir]);
 		expect(skills.map(skill => skill.name)).toEqual(expectedFixtureSkillOrder);
 		expect(skills.every(skill => skill.source.startsWith("custom"))).toBe(true);
 		expect((await loadSkills(DISABLE_ALL_BUILTIN_SKILLS)).skills).toHaveLength(0);
+=======
+	describe("loadSkills with options", () => {
+		let customDirectorySkills: LoadSkillsResult;
+
+		beforeAll(async () => {
+			customDirectorySkills = await loadSkills({
+				...DISABLE_ALL_BUILTIN_SKILLS,
+				customDirectories: [fixturesDir],
+			});
+		});
+		it("should load from customDirectories only when built-ins disabled", async () => {
+			const { skills } = customDirectorySkills;
+			expect(skills.length).toBeGreaterThan(0);
+			// Custom directory skills have source "custom:user"
+			expect(skills.every(s => s.source.startsWith("custom"))).toBe(true);
+		});
+
+		it("should return customDirectory skills sorted by name (case-insensitive)", async () => {
+			const { skills } = customDirectorySkills;
+
+			expect(skills.map(s => s.name)).toEqual(expectedFixtureSkillOrder);
+		});
+
+		// Regression for issue #2401: a user who disables the named third-party
+		// CLI toggles (codex/claude/native) MUST still see skills from the
+		// canonical OMP-native `~/.agent[s]/skills` (the `agents` provider).
+		// Pre-fix `loadSkills` gated `agents` on `anyBuiltInSkillSourceEnabled`,
+		// so flipping the five third-party toggles off silently disabled it.
+		it("should still load ~/.agents/skills when codex/claude/native toggles are off (#2401)", async () => {
+			const tempHome = await fs.mkdtemp(path.join(os.tmpdir(), "pi-agents-home-"));
+			const tempCwd = await fs.mkdtemp(path.join(os.tmpdir(), "pi-agents-cwd-"));
+			const skillDir = path.join(tempHome, ".agents", "skills", "user-agents-skill");
+			await fs.mkdir(skillDir, { recursive: true });
+			await fs.writeFile(
+				path.join(skillDir, "SKILL.md"),
+				["---", "description: Loaded from ~/.agents/skills", "---", "", "# user-agents-skill"].join("\n"),
+			);
+			const homedirSpy = spyOn(os, "homedir").mockReturnValue(tempHome);
+			try {
+				const { skills } = await loadSkills({
+					enableClaudeProject: false,
+					enablePiUser: false,
+					enablePiProject: false,
+					// enableAgentsUser/enableAgentsProject left at their default-true value
+					cwd: tempCwd,
+				});
+				expect(skills.some(s => s.name === "user-agents-skill" && s.source === "agents:user")).toBe(true);
+			} finally {
+				homedirSpy.mockRestore();
+				await removeWithRetries(tempHome);
+				await removeWithRetries(tempCwd);
+			}
+		});
+
+		// The WSL candidate maps USERPROFILE to `/mnt/<drive>/...`, which a Windows
+		// host cannot resolve; the pure mapping is covered by the tests below.
+		it.skipIf(process.platform === "win32")(
+			"should load Windows host ~/.agents/skills when running under WSL (#3779)",
+			async () => {
+				const tempHostHome = await fs.mkdtemp(path.join(os.tmpdir(), "pi-agents-wsl-host-"));
+				const tempCwd = await fs.mkdtemp(path.join(os.tmpdir(), "pi-agents-wsl-cwd-"));
+				const skillDir = path.join(tempHostHome, ".agents", "skills", "wsl-host-skill");
+				await fs.mkdir(skillDir, { recursive: true });
+				await fs.writeFile(
+					path.join(skillDir, "SKILL.md"),
+					["---", "description: Loaded from WSL host USERPROFILE", "---", "", "# wsl-host-skill"].join("\n"),
+				);
+				const previousWslDistroName = process.env.WSL_DISTRO_NAME;
+				const previousWslInterop = process.env.WSL_INTEROP;
+				const previousUserProfile = process.env.USERPROFILE;
+				const previousPlatform = process.platform;
+				Object.defineProperty(process, "platform", { value: "linux" });
+				process.env.WSL_DISTRO_NAME = "Ubuntu";
+				delete process.env.WSL_INTEROP;
+				process.env.USERPROFILE = tempHostHome;
+				try {
+					const { skills } = await loadSkills({
+						enableClaudeProject: false,
+						enablePiUser: false,
+						enablePiProject: false,
+						cwd: tempCwd,
+					});
+					const skill = skills.find(s => s.name === "wsl-host-skill");
+					expect(skill?.source).toBe("agents:user");
+					expect(skill?.filePath).toBe(path.join(skillDir, "SKILL.md"));
+				} finally {
+					if (previousWslDistroName === undefined) delete process.env.WSL_DISTRO_NAME;
+					else process.env.WSL_DISTRO_NAME = previousWslDistroName;
+					if (previousWslInterop === undefined) delete process.env.WSL_INTEROP;
+					else process.env.WSL_INTEROP = previousWslInterop;
+					if (previousUserProfile === undefined) delete process.env.USERPROFILE;
+					else process.env.USERPROFILE = previousUserProfile;
+					Object.defineProperty(process, "platform", { value: previousPlatform });
+					await removeWithRetries(tempHostHome);
+					await removeWithRetries(tempCwd);
+				}
+			},
+		);
+
+		it("converts Windows USERPROFILE paths to the default WSL mount (#3779)", () => {
+			const resolved = getWslWindowsHomeCandidate({
+				platform: "linux",
+				env: { WSL_DISTRO_NAME: "Ubuntu", USERPROFILE: "C:\\Users\\alice" },
+				wslPath: () => undefined,
+			});
+
+			expect(resolved).toBe("/mnt/c/Users/alice");
+		});
+
+		it("resolves the Windows profile through interop when USERPROFILE is not exported (#3779)", () => {
+			const resolved = getWslWindowsHomeCandidate({
+				platform: "linux",
+				env: { WSL_DISTRO_NAME: "Ubuntu" },
+				windowsUserProfile: () => "C:\\Users\\alice",
+				wslPath: () => "/mnt/c/Users/alice",
+			});
+
+			expect(resolved).toBe("/mnt/c/Users/alice");
+		});
+
+		it("kills a host probe that never exits instead of blocking startup (#8402)", () => {
+			// Integration test against real OS timer behavior: the contract is that
+			// runHostProbe's spawnSync `timeout` actually kills a genuinely blocked
+			// child. Injecting a short deadline preserves that native lifecycle
+			// coverage without paying the production discovery budget.
+			const start = performance.now();
+			const result = runHostProbe([process.execPath, "-e", "await Bun.sleep(60_000)"], 25);
+			const elapsed = performance.now() - start;
+			expect(result).toBeUndefined();
+			// Loose bound proves the probe returned via its timeout, not the child.
+			expect(elapsed).toBeLessThan(1_000);
+		});
+
+		it("returns trimmed stdout for a host probe that succeeds (#8402)", () => {
+			const result = runHostProbe([process.execPath, "-e", "process.stdout.write('  host-home  ')"]);
+			expect(result).toBe("host-home");
+		});
+
+		it("respects an explicit enableAgentsUser: false (#2401)", async () => {
+			const tempHome = await fs.mkdtemp(path.join(os.tmpdir(), "pi-agents-home-off-"));
+			const tempCwd = await fs.mkdtemp(path.join(os.tmpdir(), "pi-agents-cwd-off-"));
+			const skillDir = path.join(tempHome, ".agents", "skills", "opted-out");
+			await fs.mkdir(skillDir, { recursive: true });
+			await fs.writeFile(
+				path.join(skillDir, "SKILL.md"),
+				["---", "description: Should be filtered out", "---", "", "# opted-out"].join("\n"),
+			);
+			const homedirSpy = spyOn(os, "homedir").mockReturnValue(tempHome);
+			try {
+				const { skills } = await loadSkills({
+					...DISABLE_ALL_BUILTIN_SKILLS,
+					enableAgentsUser: false,
+					cwd: tempCwd,
+				});
+				expect(skills.some(s => s.name === "opted-out")).toBe(false);
+			} finally {
+				homedirSpy.mockRestore();
+				await removeWithRetries(tempHome);
+				await removeWithRetries(tempCwd);
+			}
+		});
+
+		// Regression for PR #2405 review: the fall-through gate used by
+		// unknown third-party providers (opencode/github/claude-plugins/...)
+		// MUST NOT consider the OMP-native `enableAgentsUser`/`...Project`
+		// toggles. Otherwise a user who disables Codex/Claude/Pi to silence
+		// third-party CLI noise but keeps the default agents toggles on still
+		// sees opencode skills resurface via the fallback branch.
+		it("does not re-enable third-party providers via the agents toggles (PR #2405)", async () => {
+			const tempHome = await fs.mkdtemp(path.join(os.tmpdir(), "pi-opencode-home-"));
+			const tempCwd = await fs.mkdtemp(path.join(os.tmpdir(), "pi-opencode-cwd-"));
+			const opencodeSkillDir = path.join(tempHome, ".config", "opencode", "skills", "leaked-opencode");
+			await fs.mkdir(opencodeSkillDir, { recursive: true });
+			await fs.writeFile(
+				path.join(opencodeSkillDir, "SKILL.md"),
+				["---", "description: Should be filtered by third-party gate", "---", "", "# leaked-opencode"].join("\n"),
+			);
+			const homedirSpy = spyOn(os, "homedir").mockReturnValue(tempHome);
+			try {
+				const { skills } = await loadSkills({
+					enableClaudeProject: false,
+					enablePiUser: false,
+					enablePiProject: false,
+					// enableAgentsUser / enableAgentsProject default true
+					cwd: tempCwd,
+				});
+				expect(skills.some(s => s.name === "leaked-opencode")).toBe(false);
+			} finally {
+				homedirSpy.mockRestore();
+				await removeWithRetries(tempHome);
+				await removeWithRetries(tempCwd);
+			}
+		});
+
+		it("should filter out ignoredSkills", async () => {
+			const { skills } = await loadSkills({
+				...DISABLE_ALL_BUILTIN_SKILLS,
+				customDirectories: [fixturesDir],
+				ignoredSkills: ["valid-skill"],
+			});
+			expect(skills.some(s => s.name === "valid-skill")).toBe(false);
+		});
+
+		it("should support glob patterns in ignoredSkills", async () => {
+			const { skills } = await loadSkills({
+				...DISABLE_ALL_BUILTIN_SKILLS,
+				customDirectories: [fixturesDir],
+				ignoredSkills: ["valid-*"],
+			});
+			expect(skills.every(s => !s.name.startsWith("valid-"))).toBe(true);
+		});
+
+		it("should skip skills disabled via frontmatter", async () => {
+			const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "omp-disabled-skill-"));
+			const skillDir = path.join(tempDir, "disabled-skill");
+			await fs.mkdir(skillDir, { recursive: true });
+			await fs.writeFile(
+				path.join(skillDir, "SKILL.md"),
+				`---
+name: disabled-skill
+description: Should not be discovered.
+enabled: false
+---
+
+# Disabled Skill
+`,
+			);
+
+			try {
+				const { skills } = await loadSkills({ ...DISABLE_ALL_BUILTIN_SKILLS, customDirectories: [tempDir] });
+				expect(skills.some(s => s.name === "disabled-skill")).toBe(false);
+			} finally {
+				await removeWithRetries(tempDir);
+			}
+		});
+
+		it("should hide skills with disable-model-invocation frontmatter (Agent Skills spec)", async () => {
+			const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "omp-dmi-skill-"));
+			const skillDir = path.join(tempDir, "hidden-by-spec");
+			await fs.mkdir(skillDir, { recursive: true });
+			await fs.writeFile(
+				path.join(skillDir, "SKILL.md"),
+				`---\nname: hidden-by-spec\ndescription: Should be hidden via Agent Skills standard field.\ndisable-model-invocation: true\n---\n\n# Hidden Skill\n`,
+			);
+
+			try {
+				const { skills } = await loadSkills({ ...DISABLE_ALL_BUILTIN_SKILLS, customDirectories: [tempDir] });
+				const skill = skills.find(s => s.name === "hidden-by-spec");
+				expect(skill).toBeDefined();
+				expect(skill!.hide).toBe(true);
+			} finally {
+				await removeWithRetries(tempDir);
+			}
+		});
+
+		it("should let ignoredSkills override includeSkills", async () => {
+			const { skills } = await loadSkills({
+				...DISABLE_ALL_BUILTIN_SKILLS,
+				customDirectories: [fixturesDir],
+				includeSkills: ["valid-*"],
+				ignoredSkills: ["valid-skill"],
+			});
+			expect(skills.every(s => s.name !== "valid-skill")).toBe(true);
+		});
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 	});
 
 	it.each<{ name: string; options: LoadSkillsOptions; expected?: string[]; drops?: string }>([

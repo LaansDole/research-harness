@@ -228,9 +228,22 @@ describe("createAgentSession skills option", () => {
 	});
 
 	it("learn hot-registers minted managed skills in the active session", async () => {
+<<<<<<< HEAD
 		const session = await createSession({
 			agentDir: useHomeAgentDir(),
 			settings: skillsSettings({ "autolearn.enabled": true, "memory.backend": "local" }),
+=======
+		const originalAgentDir = getAgentDir();
+		const managedAgentDir = path.join(tempHomeDir, ".omp", "agent");
+		setAgentDir(managedAgentDir);
+		const settings = Settings.isolated({
+			"skills.enabled": true,
+			"skills.enableClaudeProject": false,
+			"skills.enablePiUser": false,
+			"skills.enablePiProject": true,
+			"autolearn.enabled": true,
+			"memory.backend": "local",
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 		});
 		await session.getToolByName("learn")!.execute("learn-skill-create", {
 			memory: "Use learned-managed-skill immediately in the same session.",

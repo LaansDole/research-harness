@@ -1811,6 +1811,7 @@ describe("lsp regressions", () => {
 		expect(detectLanguageId("/x/.emacs")).toBe("emacs-lisp");
 	});
 
+<<<<<<< HEAD
 	it("loads config-only marketplace LSP servers from a Claude-format plugin", async () => {
 		const home = path.join(cwd, "home");
 		const repo = path.join(cwd, "repo");
@@ -1818,6 +1819,23 @@ describe("lsp regressions", () => {
 		const pluginRoot = path.join(pluginsDir, "cache", "claude-plugins-official", "csharp-lsp", "1.0.0");
 		const plugin = { scope: "user", installPath: pluginRoot, version: "1.0.0" };
 		const lspServers = { "csharp-ls": { command: "csharp-ls", extensionToLanguage: { ".cs": "csharp" } } };
+=======
+	it("detects extensionless .emacs files for UI and LSP language ids", () => {
+		const emacsPath = path.join(os.tmpdir(), "example", ".emacs");
+		expect(getLanguageFromPath(emacsPath)).toBe("emacs-lisp");
+		expect(detectLanguageId(emacsPath)).toBe("emacs-lisp");
+	});
+
+	it("loads config-only marketplace LSP servers from a Claude-format plugin", async () => {
+		const tempDir = TempDir.createSync("@omp-lsp-marketplace-config-");
+		const home = path.join(tempDir.path(), "home");
+		const cwd = path.join(tempDir.path(), "repo");
+		const pluginsDir = getPluginsDir(home);
+		const pluginRoot = path.join(pluginsDir, "cache", "claude-plugins-official", "csharp-lsp", "1.0.0");
+		const marketplaceRoot = path.dirname(path.dirname(pluginRoot));
+		const registryPath = path.join(pluginsDir, "installed_plugins.json");
+
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 		await fs.promises.mkdir(pluginRoot, { recursive: true });
 		await Bun.write(path.join(repo, "Example.csproj"), "<Project />\n");
 		await Bun.write(
@@ -1841,8 +1859,16 @@ describe("lsp regressions", () => {
 			expect(config.servers["csharp-ls"]).toMatchObject({ resolvedCommand: resolved, rootMarkers: ["."] });
 			expect(serverNames(path.join(repo, "Program.cs"), config)).toEqual(["csharp-ls"]);
 		} finally {
+<<<<<<< HEAD
 			// The preloaded plugin roots are process-global.
 			await preloadPluginRoots(path.join(cwd, "empty-home"), repo);
+=======
+			try {
+				await preloadPluginRoots(path.join(tempDir.path(), "empty-home"), cwd);
+			} finally {
+				tempDir.removeSync();
+			}
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 		}
 	});
 

@@ -46,9 +46,16 @@ function providerSet(ids: readonly string[]): ReadonlySet<string> {
 }
 
 /** Provider switches in effect while no settings instance is bound ({@link initializeWithSettings}). */
+<<<<<<< HEAD
 let unboundDisabledProviders = emptyProviderSet;
 /** `disabledProviders` as a set, memoized per settings instance. */
 const cfgDisabledProviderSet = cfgDisabledProviders.map(providerSet);
+=======
+let unboundDisabledProviders = new Set<string>();
+
+/** `disabledProviders` as a set, memoized per settings instance. */
+const cfgDisabledProviderSet = cfgDisabledProviders.map(ids => new Set(ids));
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 
 /** Outstanding {@link initializeWithSettings} holds, oldest first; the newest one is bound. */
 const settingsHolds: { settings: Settings }[] = [];
@@ -89,7 +96,11 @@ export function onProviderSwitchesChange(listener: () => void): () => void {
  */
 export function installProviderSwitches(switches: ProviderSwitches): void {
 	inheritedBoundSettings = switches.bound ?? undefined;
+<<<<<<< HEAD
 	unboundDisabledProviders = providerSet(switches.unboundDisabled);
+=======
+	unboundDisabledProviders = new Set(switches.unboundDisabled);
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 }
 
 function notifySwitchListeners(): void {
@@ -444,7 +455,11 @@ export function setDisabledProviders(providerIds: string[]): void {
 		cfgDisabledProviders.set(settings, [...new Set(providerIds)]);
 		return;
 	}
+<<<<<<< HEAD
 	unboundDisabledProviders = providerSet(providerIds);
+=======
+	unboundDisabledProviders = new Set(providerIds);
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 	notifySwitchListeners();
 }
 
@@ -560,7 +575,11 @@ export function reset(): void {
 export function resetCapabilityForTests(): void {
 	settingsHolds.length = 0;
 	inheritedBoundSettings = undefined;
+<<<<<<< HEAD
 	unboundDisabledProviders = emptyProviderSet;
+=======
+	unboundDisabledProviders = new Set();
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 	notifySwitchListeners();
 	clearFsCache();
 }

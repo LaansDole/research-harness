@@ -761,6 +761,7 @@ async function runInteractiveMode(
 			settings.getGlobalSettings(),
 			settings.getProjectSettings(),
 		]);
+<<<<<<< HEAD
 
 		// The terminal going away ends the session. When this process has lost
 		// its parent (the shell or terminal host exited and it was reparented)
@@ -778,15 +779,24 @@ async function runInteractiveMode(
 				terminal: { fds: terminalFds, hangupGraceMs: ORPHAN_HANGUP_GRACE_MS },
 			});
 		}
+=======
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 
 		await logger.time("InteractiveMode.init", () =>
 			mode.init({
 				suppressWelcomeIntro: resuming || setupScenes.length > 0 || playStartupSplash,
 				clearInitialTerminalHistory: true,
 				autoStartCollab: joinLink === undefined,
+<<<<<<< HEAD
 				startupBackgroundWork: startDeferredStartupWork && (() => startDeferredStartupWork(mode)),
 				// Setup scenes, the startup worktree question and the foreign-config offer wait on
 				// the user before any prompt runs, so they keep the boot `idle`.
+=======
+				// Setup scenes, the startup worktree question and the foreign-config offer wait on
+				// the user before any prompt runs, so they keep the boot `idle`. The worktree check
+				// runs before its async git check, so a folder where the question never shows also
+				// keeps `idle`.
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 				startupRun:
 					setupScenes.length === 0 &&
 					foreignConfigTools.length === 0 &&
@@ -846,7 +856,24 @@ async function runInteractiveMode(
 			}
 		}
 
+<<<<<<< HEAD
 		// `omp join <link>` dispatches like a typed `/join`, keeping collab guards and errors in one place.
+=======
+		if (offersStartupWorktree) {
+			await mode.maybeAutoCreateWorktree();
+		}
+
+		if (foreignConfigTools.length > 0) {
+			try {
+				await offerForeignConfigMigration(mode, foreignConfigTools);
+			} catch (error) {
+				mode.showWarning(`Could not offer to keep inherited config: ${errorMessage(error)}`);
+			}
+		}
+
+		// `omp join <link>`: dispatch through the same builtin path as a typed
+		// `/join` so collab guards and error rendering stay in one place.
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 		if (joinLink !== undefined) {
 			const { executeBuiltinSlashCommand } = await import("./slash-commands/builtin-registry");
 			await executeBuiltinSlashCommand(`/join ${joinLink}`, { ctx: mode });

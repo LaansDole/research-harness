@@ -20,8 +20,12 @@
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
+<<<<<<< HEAD
 import { getAgentDir, getTaskAgentsCachePath, logger } from "@oh-my-pi/pi-utils";
 import { isBunTestRuntime } from "@oh-my-pi/pi-utils/env";
+=======
+import { logger } from "@oh-my-pi/pi-utils";
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 import { isProviderEnabled } from "../capability";
 import type { EffectiveExtensionRoots } from "../capability/types";
 import { findAllNearestProjectConfigDirs } from "../config";
@@ -35,6 +39,7 @@ import { type AgentFileCache, createAgentFileCache } from "./discovery-cache";
 import type { AgentSource } from "./task-details";
 import type { AgentDefinition } from "./types";
 
+<<<<<<< HEAD
 const enum PluginAgentSources {
 	None = 0,
 	OmpPackages = 1,
@@ -49,6 +54,8 @@ export function getAgentDiscoverySources(): PluginAgentSources {
 	);
 }
 
+=======
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 /** Result of agent discovery */
 export interface DiscoveryResult {
 	agents: AgentDefinition[];
@@ -136,6 +143,7 @@ export async function discoverAgents(
 ): Promise<DiscoveryResult> {
 	const resolvedCwd = path.resolve(cwd);
 
+<<<<<<< HEAD
 	const agentDir = getAgentDir();
 	const cache = createAgentFileCache(isBunTestRuntime() ? undefined : getTaskAgentsCachePath(agentDir));
 
@@ -171,6 +179,57 @@ export async function discoverAgents(
 			: [],
 	]);
 	void cache.save();
+=======
+	const userDirs = getConfigDirs("agents", { project: false }).map(entry => ({
+		...entry,
+		path: path.resolve(entry.path),
+	}));
+
+	const projectDirs = findAllNearestProjectConfigDirs("agents", resolvedCwd).map(entry => ({
+		...entry,
+		path: path.resolve(entry.path),
+	}));
+
+	const orderedDirs: AgentDirectory[] = [];
+	const project = projectDirs[0];
+	if (project) orderedDirs.push({ dir: project.path, source: "project" });
+	const user = userDirs[0];
+	if (user) orderedDirs.push({ dir: user.path, source: "user" });
+
+	// Extension-package agents use the same effective root set as sibling
+	// skills/hooks/tools, threaded whole so explicit roots and mode survive.
+	const packageRoots = isProviderEnabled("omp-plugins")
+		? await listOmpExtensionRoots({ cwd: resolvedCwd, home, repoRoot: null, extensionRoots })
+		: [];
+	for (const root of packageRoots) {
+		orderedDirs.push({ dir: path.join(root.path, "agents"), source: root.level });
+	}
+
+	// Load agents from marketplace plugins (respects disabledProviders).
+	const { roots: pluginRoots } = isProviderEnabled("claude-plugins")
+		? await listClaudePluginRoots(home, resolvedCwd)
+		: { roots: [] };
+	const sortedPluginRoots = [...pluginRoots].sort((a, b) => {
+		if (a.scope === b.scope) return 0;
+		return a.scope === "project" ? -1 : 1;
+	});
+	const pluginClaudeDialect = await Promise.all(
+		// The `model:` and `tools:` dialect follows the plugin's declared manifest,
+		// not the registry that supplied it: an omp-installed or --plugin-dir root can
+		// ship a `.claude-plugin` package. Claude-dialect frontmatter is translated so
+		// its aliases and tool names are not misread as OMP ones (#7966); OMP-native
+		// and Agent-Plugins-standard plugin agents keep theirs (#12028).
+		sortedPluginRoots.map(plugin => pluginUsesClaudeModelDialect(plugin.path)),
+	);
+	sortedPluginRoots.forEach((plugin, index) => {
+		orderedDirs.push({
+			dir: path.join(plugin.path, "agents"),
+			source: plugin.scope === "project" ? "project" : "user",
+			claudeDialect: pluginClaudeDialect[index],
+			pluginRoot: plugin.path,
+		});
+	});
+>>>>>>> c14ad6c5db (refactor(discovery): pruned foreign user-level config and minor providers)
 
 	const directories = [...native, ...packages, ...marketplace];
 	const seen = new Set<string>();
