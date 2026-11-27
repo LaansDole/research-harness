@@ -235,3 +235,56 @@ test("UserMessage expands temporary unwrapped pastes inline while keeping wrappe
 		surface.dispose();
 	}
 });
+
+test("emits complete OSC 133 zones only on first retirement, not during viewport or history redraws", async () => {
+	const term = memoryTerminal({ columns: 40, rows: 8 });
+	const driver = createTerminalDriver(term.options);
+	const rebuilt = signal(false);
+	const dock = signal<readonly string[]>([]);
+	const first = { text: "first prompt", promptZoneKey: {} };
+	const surface = createSurface(() => ({
+		main: () =>
+			rebuilt()
+				? [
+						<UserMessage key="rebuilt" model={first} />,
+						<UserMessage key="suppressed" model={{ text: "unmarked prompt", promptZones: false }} />,
+						<UserMessage key="new" model={{ text: "next prompt" }} />,
+					]
+				: <UserMessage key="original" model={first} />,
+		dock: <rows lines={dock} />,
+	}));
+	const backend = new TermBackend({ surface, driver, theme: () => PLAIN_THEME });
+	const output = () => term.output.join("");
+	const reset = () => {
+		driver.resetDisplay();
+		backend.renderNow();
+	};
+	try {
+		await driver.start();
+		backend.start();
+		for (let i = 0; i < 5; i++) reset();
+		expect(output()).toContain("first prompt");
+		expect(output()).not.toContain("\x1b]133;");
+
+		// The top two rows enter history; the bubble's bottom padding is still live.
+		settle(surface.main()[0]!);
+		dock.set(["1", "2", "3", "4", "5", "6", "7"]);
+		backend.renderNow();
+		const zones = () =>
+			Array.from(output().matchAll(/\x1b]133;A\x07(.*?)\x1b]133;B\x07\x1b]133;C\x07\x1b]133;D;0\x07/g), match =>
+				Bun.stripANSI(match[1]!).trim(),
+			);
+		expect(zones()).toEqual(["first prompt"]);
+
+		reset(); // Rewrites the partially retired bubble at the head of the viewport.
+		rebuilt.set(true); // A transcript rebuild can also remount the same message.
+		reset();
+		backend.flush();
+		expect(zones()).toEqual(["first prompt", "next prompt"]);
+		expect(output().match(/\x1b]133;[ABCD]/g)).toHaveLength(8);
+	} finally {
+		backend.stop();
+		await driver.stop();
+		surface.dispose();
+	}
+});
