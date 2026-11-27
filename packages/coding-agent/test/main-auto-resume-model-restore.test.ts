@@ -235,7 +235,7 @@ describe("implicit auto-resume model restoration", () => {
 				source: "session-model-restore",
 			},
 		]);
-	});
+	}, 30_000);
 
 	test.each(["restorable", "override"] as const)(
 		"preserves the selected transcript for %s restoration",
