@@ -290,6 +290,7 @@ describe("ACP builtin slash commands", () => {
 		initTheme();
 	});
 
+<<<<<<< HEAD
 	it.each(outputCases)("$cmd prints $out", async ({ cmd, failed, out, absent = [], setup }) => {
 		const t = createRuntime();
 		setup?.(t);
@@ -297,6 +298,25 @@ describe("ACP builtin slash commands", () => {
 		for (const text of out) expect(t.output[0]).toMatch(text);
 		for (const text of absent) expect(t.output[0]).not.toContain(text);
 	});
+=======
+	it("reports that /reload-plugins leaves extension hooks and tools for a restart", async () => {
+		const { output, runtime } = createRuntime();
+		let reloads = 0;
+		runtime.reloadPlugins = async () => {
+			reloads++;
+		};
+
+		expect(await executeAcpBuiltinSlashCommand("/reload-plugins", runtime)).toEqual({ consumed: true });
+
+		expect(reloads).toBe(1);
+		expect(output).toEqual([
+			"Reloaded plugin skills and slash commands. Extension hooks and tools are unchanged; restart omp to apply their changes.",
+		]);
+	});
+
+	it("toggles extended context with explicit controls and reports state", async () => {
+		const { output, runtime } = createRuntime();
+>>>>>>> e5fe7c80e0 (fix(coding-agent): reported actual scope of /reload-plugins)
 
 	// Unknown, legacy, and TUI-only commands fall through to the model.
 	it.each([

@@ -1,5 +1,11 @@
 /**
+<<<<<<< HEAD
  * Regressions for MCP rebinding and task-agent discovery on `/reload keep` and `/reload`.
+=======
+ * Regressions for `/reload-plugins` runtime surfaces that must update without a
+ * process restart: MCP reconnect/rebinding (#7189) and task-agent descriptions
+ * published to existing tools (#7940), and the reported reload scope (#7260).
+>>>>>>> e5fe7c80e0 (fix(coding-agent): reported actual scope of /reload-plugins)
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from "bun:test";
 import { AgentSession } from "@oh-my-pi/pi-coding-agent/session/agent-session";
@@ -55,6 +61,7 @@ async function reloadPlugins(
 		},
 	};
 	const showStatus = vi.fn((_message: string) => {});
+<<<<<<< HEAD
 	const showError = vi.fn((_message: string) => {});
 	const refreshSlashCommandState = vi.fn(async () => {});
 	const ctx = {
@@ -70,6 +77,19 @@ async function reloadPlugins(
 	const command = reloadExtensions ? "/reload" : "/reload keep";
 	expect(await executeBuiltinSlashCommand(command, { ctx })).toBe(true);
 	return { mcpManager, session, mcpTools, showStatus, showError, refreshSlashCommandState };
+=======
+	const ctx = {
+		mcpManager,
+		session,
+		sessionManager: { getCwd: () => cwd },
+		settings: Settings.isolated(settingsValues),
+		refreshSkillState: vi.fn(async () => {}),
+		refreshSlashCommandState: vi.fn(async () => {}),
+		showStatus,
+		composer: { setText: vi.fn(() => {}) },
+	} as never as InteractiveModeContext;
+	return { ctx, mcpManager, session, mcpTools, showStatus };
+>>>>>>> e5fe7c80e0 (fix(coding-agent): reported actual scope of /reload-plugins)
 }
 
 describe("/reload keep runtime refresh", () => {
@@ -99,6 +119,7 @@ describe("/reload keep runtime refresh", () => {
 		expect(showError).not.toHaveBeenCalled();
 	});
 
+<<<<<<< HEAD
 	test("releases the extension title before restart and refreshes commands afterward", async () => {
 		const steps: string[] = [];
 		const release = vi.spyOn(terminalTitle, "setExtensionTerminalTitle").mockImplementation(title => {
@@ -115,6 +136,29 @@ describe("/reload keep runtime refresh", () => {
 		expect(release).toHaveBeenCalledTimes(1);
 		expect(refreshSlashCommandState.mock.invocationCallOrder[0]).toBeGreaterThan(
 			reloadExtensions.mock.invocationCallOrder[0]!,
+=======
+	test("reports the reloaded surfaces and that extension hooks/tools need a restart", async () => {
+		const { ctx, showStatus } = createFakeCtx(projectDir);
+		const runtime: TuiSlashCommandRuntime = { ctx };
+
+		await executeBuiltinSlashCommand("/reload-plugins", runtime);
+
+		expect(showStatus).toHaveBeenCalledTimes(1);
+		const status = showStatus.mock.calls[0]?.[0];
+		expect(status).toContain("skills, slash commands, task agents, and MCP servers");
+		expect(status).toContain("Extension hooks and tools are unchanged; restart omp");
+	});
+
+	test("honors mcp.enableProjectConfig=false so opted-out project servers are not started on reload", async () => {
+		const { ctx, mcpManager } = createFakeCtx(projectDir, { "mcp.enableProjectConfig": false });
+		const runtime: TuiSlashCommandRuntime = { ctx };
+
+		await executeBuiltinSlashCommand("/reload-plugins", runtime);
+
+		expect(mcpManager.discoverAndConnect).toHaveBeenCalledTimes(1);
+		expect(mcpManager.discoverAndConnect).toHaveBeenCalledWith(
+			expect.objectContaining({ enableProjectConfig: false }),
+>>>>>>> e5fe7c80e0 (fix(coding-agent): reported actual scope of /reload-plugins)
 		);
 	});
 
