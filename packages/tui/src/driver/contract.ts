@@ -70,6 +70,13 @@ export interface HistoryRowMark {
 	readonly after: string;
 }
 
+/** Control sequences that must bracket one newly committed history row in the same write. */
+export interface HistoryRowMark {
+	readonly row: number;
+	readonly before: string;
+	readonly after: string;
+}
+
 /** A frame the terminal backend asks the writer to show. */
 export interface FramePlan {
 	/**

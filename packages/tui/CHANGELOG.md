@@ -3,6 +3,22 @@
 ## [Unreleased]
 
 ## [19.4.3] - 2026-12-04
+### Breaking Changes
+
+- `MarkdownLook.linkUrls` is now required. Callers of `setMarkdownLook` must provide this field.
+
+### Added
+
+- Added `MarkdownOptions.linkUrls` and `MarkdownLook.linkUrls` to hide the URL drawn after named links whose label is an OSC 8 hyperlink ([#13162](https://github.com/can1357/oh-my-pi/pull/13162) by [@pavel-kalmykov](https://github.com/pavel-kalmykov))
+### Added
+
+- `TextEdit.paste` marks an edit that types a bracketed paste ([#20681](https://github.com/can1357/oh-my-pi/issues/20681))
+- `Host.requestFrame()` schedules a terminal frame even when nothing on screen changed ([#20704](https://github.com/can1357/oh-my-pi/pull/20704) by [@JustasMasiulis](https://github.com/JustasMasiulis))
+- Added `tool.gl` symbol across unicode, nerd, and ascii presets for the GitLab tool ([#20396](https://github.com/can1357/oh-my-pi/pull/20396) by [@asuffield](https://github.com/asuffield))
+- Added `MarkdownOptions.linkUrls` and `MarkdownLook.linkUrls` to control whether URLs are displayed after named OSC 8 hyperlinks.
+- Added `TextEdit.paste` to identify edits produced by bracketed paste operations.
+- Added `tool.gl` symbols to the Unicode, Nerd Font, and ASCII presets for the GitLab tool.
+- Terminal painters can attach one-shot marks to rows as they enter scrollback without re-emitting them on redraw.
 
 ### Fixed
 
