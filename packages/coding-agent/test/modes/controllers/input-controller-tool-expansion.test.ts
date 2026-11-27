@@ -43,6 +43,7 @@ describe("InputController tool activity cycle", () => {
 			expect(cfgDisplayToolActivity.get(settings)).toBe(mode);
 			expect(ctx.toolOutputExpanded).toBe(false);
 			expect(replayHistory).toHaveBeenCalledTimes(index + 1);
+			expect(showStatus).toHaveBeenLastCalledWith(`Tool activity: ${mode}`);
 		}
 	});
 });

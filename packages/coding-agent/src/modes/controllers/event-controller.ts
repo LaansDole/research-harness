@@ -2666,7 +2666,7 @@ export class EventController {
 						const existing = this.ctx.pendingTools.get(content.id);
 						if (existing) {
 							this.#trackReadToolCall(content.id, content.arguments);
-							existing.updateArgs(content.arguments, content.id);
+							existing.updateArgs(content.arguments, content.id, this.ctx.streamingMessage.timestamp);
 						} else if (!this.#toolTimelineComponents.has(content.id)) {
 							// A completed read remains in the timeline after leaving pendingTools.
 							this.#resolveDisplaceablePoll(renderToolName);

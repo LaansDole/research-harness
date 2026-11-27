@@ -216,6 +216,15 @@ export function recentActivityRow(theme: Theme, line: HubRecentLine, width: numb
 	return `${prefix}${oneLine(line.summary, Math.max(1, width - visibleWidth(prefix)))}`;
 }
 
+/**
+ * One recent-activity row, `21:59:20 ✓ bash Checking repo states`, cut to `width`: the hub
+ * inspector's rows, and the transcript's tool calls under `display.toolActivity: concise`.
+ */
+export function recentActivityRow(theme: Theme, line: HubRecentLine, width: number): string {
+	const prefix = `${theme.fg("dim", line.clock)} ${glyphText(theme, line.glyph)} ${theme.fg("muted", oneLine(line.title, width))} `;
+	return `${prefix}${oneLine(line.summary, Math.max(1, width - visibleWidth(prefix)))}`;
+}
+
 /** `claude-haiku ◒ high`, a fallback led by `fallback →`, a pick yet to answer trailed by `(was <served>)`. */
 function modelBadge(pen: Pen, model: HubModel | undefined): string | undefined {
 	if (!model) return undefined;
